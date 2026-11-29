@@ -1,6 +1,6 @@
 # 🍕 CONTEXTO DO PROJETO: leia isto primeiro
 
-> **Para o Claude do próximo chat:** este arquivo resume tudo o que foi construído e decidido até 28/11/2026.
+> **Para o Claude do próximo chat:** este arquivo resume tudo o que foi construído e decidido até 29/11/2026.
 > Leia este arquivo inteiro. Depois leia o `README.md` (detalhes de uso) e o código antes de propor qualquer mudança.
 > O conteúdo deste repositório é **exatamente o que está no ar**.
 
@@ -56,7 +56,7 @@ CONTEXTO.md       este arquivo
 testes/           testes automáticos (emulador Firebase + Playwright). Veja testes/LEIA-ME.md
 ```
 
-⚠️ **Versão dos arquivos: hoje é `?v=34`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=35`) **em todos os lugares**. Depois rode `python3 testes/versao.py 35` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
+⚠️ **Versão dos arquivos: hoje é `?v=35`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=36`) **em todos os lugares**. Depois rode `python3 testes/versao.py 36` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
 
 ## 4. Dados no Firestore
 
@@ -105,14 +105,15 @@ testes/           testes automáticos (emulador Firebase + Playwright). Veja tes
   - **"Fechar agora" vale só até a próxima abertura** do horário (`fechadoAte`, calculado por `U.fechadoAteAgora`). Ex.: fechou às 20h → abre sozinha amanhã às 18h; fechou às 17h (antes de abrir) → hoje não abre, amanhã às 18h abre. "Toque para reabrir" apaga a data. Um `fechadoManual: true` **sem** `fechadoAte` (versões antigas) continua fechado até reabrir no painel;
   - "Preparo médio" do dia.
 - **Cardápio:** CRUD; **preço por grupo** de sabores; fotos da **galeria** (o painel reduz o tamanho sozinho).
-- **👁️ Esconder valores** (28/11/2026): botão `#btn-olho` no título de Pedidos; `mascararValores()` troca todo "R$ 0,00" do `#v-pedidos` por "R$ •••" depois de cada `renderPedidos()`. Guardado em `localStorage` (`pz_ocultar_valores`): **cada aparelho é independente**, como o Eduardo pediu.
+- **👁️ Esconder valores** (28/11/2026): botão `#btn-olho` no título de Pedidos; `mascararValores()` troca todo "R$ 0,00" do `#v-pedidos` por "R$ •••" depois de cada `renderPedidos()`. Cuidado: a regex `RS` tem flag `g`; o teste de cada texto usa uma cópia **sem** `g` (com `g`, o `.test()` pulava o texto seguinte, e o Total de pedidos de entrega escapava; corrigido em 29/11). Guardado em `localStorage` (`pz_ocultar_valores`): **cada aparelho é independente**, como o Eduardo pediu.
 - **Sabores grifados** (28/11/2026): `<mark class="sabor">` no card do pedido (`itensHTML`). O Eduardo achou o amarelo forte "grosseiro e colado": ficou **amarelo transparente** (rgba(255,212,59,.32); no escuro .22 com texto #ffe9a8), peso 700, `margin-right` 6px e linha 1.9. **Não voltar ao amarelo forte.**
 - **Som sempre ligado** (28/11/2026, pedido dele: "não quero clicar em ativar"): o navegador exige um gesto, então o áudio é liberado no clique de "Entrar" e em qualquer `pointerdown`/`keydown`/`touchstart`; e o painel pede **permissão de notificação** (no login/no primeiro toque). Com ela, `notificarPedido()` mostra notificação do sistema (com o som do sistema) sempre que o áudio do navegador está bloqueado ou a aba está escondida/minimizada. A faixa `#ativar-som` só aparece se o áudio estiver bloqueado **e** sem notificação. No Edge do notebook dá para liberar de vez em `edge://settings/content/mediaAutoplay` → Permitir (passo a passo no README).
 - **WhatsApp no PC** (28/11/2026): no computador (`NO_PC`, sem "Mobile" no navegador), os links do card usam `https://web.whatsapp.com/send?phone=…&text=…` com `target="whatsapp"` e **sem** `rel="noopener"` (senão o navegador não reaproveita a aba), para o WhatsApp Web abrir sempre na mesma aba. No celular continua `api.whatsapp.com` (abre o app). Funções `linkZap()` e `alvoZap()` em `js/admin.js`.
-- **Faixa "ativar o som"**: some só depois que o toque termina (`avisoSomDepoisDoToque`); se sumisse no `pointerdown`, a tela subia e o primeiro toque caía em outro botão.
+- **Faixa "ativar o som"**: some **só logo depois de um clique terminar** (`avisoSomDepoisDoToque`, sem cronômetro). Sumir no meio de um toque fazia a tela subir e o toque cair em outro botão. Deixá-la flutuando (`position: fixed`) foi testado em 29/11 e **não serve**: ela cobria botões do rodapé.
 - **🗑️ Excluir pedido** (27/11/2026): em "⋯ Mais opções" do card (`confirmarExcluirPedido` em `js/admin.js`). Apaga `pedidos/{id}` e `custosPedidos/{id}`; se o cliente existe em `clientes`, tira o id de `ultimosPedidos` e, se o pedido não estava cancelado, desconta `totalPedidos` e `totalGasto`. Criado para apagar o pedido de teste "Chacal" (balcão, sem WhatsApp, 26/11), que o Eduardo vai excluir sozinho.
 - **💸 Ajustar valor** (26/11/2026): em "⋯ Mais opções" do card do pedido. Grava `pedidos/{id}.ajuste` sem mexer nos itens e no total. O card mostra o total riscado e "💸 Recebido"; o faturamento e o Balanço usam o recebido. Criado para o pedido do Ramon de 25/11 (2 pizzas de R$ 42; uma saiu por R$ 23,76 → recebido R$ 65,76). O **Eduardo vai aplicar sozinho** nesse pedido.
 - **🏪 Pedido no balcão** (27/11/2026): botão `#btn-balcao` na tela Pedidos abre `index.html?balcao=1` (nova aba). O site do cliente, com `BALCAO`, só libera se houver login do Firebase Auth **e** conseguir listar `clientes` (só o admin consegue); senão mostra "só funciona no aparelho logado no painel". Tela `#tela-balcao`: WhatsApp (opcional; se já cadastrado, preenche o nome) + nome. Faixa laranja `#faixa-balcao`. Carrinho/checkout em chaves separadas (`pz_carrinho_balcao`, `pz_checkout_balcao`); não toca em `pz_cliente`. Começa em retirada; o botão é "✅ Registrar pedido": grava pela mesma transação (`registrarPedido`) com `origem: 'balcao'`, status **novo** (toca o som no painel, decisão do Eduardo) e **não** abre o WhatsApp da pizzaria; a tela de sucesso tem "📲 Mandar resumo para o cliente" (WhatsApp do cliente) e "🏪 Novo pedido no balcão". **Fora do horário: deixa registrar com aviso** (decisão dele); o cliente comum continua bloqueado. **Sem número:** `clienteTel: ''`, sem cadastro em `clientes` (aceito pelo Eduardo); no painel aparece "(sem WhatsApp)", sem links de WhatsApp, e o botão depois de pronto é "🏁 Entregue ao cliente". As regras não mudaram: o admin já pode criar pedidos e clientes.
+- **Dias desde o último pedido** (Clientes): contados pelo **calendário de Salvador** (`U.diasCalendario`, `U.textoDias`: hoje / ontem / 2d…), não por horas passadas (29/11/2026: "hoje" aparecia para pedido de ontem às 23h).
 - **Clientes:** tabela ordenável; etiquetas Novo, Recorrente, VIP e Sumido; histórico; **apagar cliente** (com opção de apagar os pedidos).
 - **Ajustes:** loja, horários, entrega e pagamento, **🏘️ bairros de entrega** (nome + taxa; adicionar, mudar e excluir salvam na hora, sem o botão Salvar), tempos de espera, mensagens do "pedido pronto", regras.
 
@@ -183,4 +184,4 @@ Veja `testes/LEIA-ME.md`. Resumo:
 - o site é servido localmente;
 - o Playwright faz o papel do cliente e do admin.
 
-São 17 baterias e ~410 verificações. Todas passavam na versão `?v=34`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
+São 17 baterias e ~410 verificações. Todas passavam na versão `?v=35`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.

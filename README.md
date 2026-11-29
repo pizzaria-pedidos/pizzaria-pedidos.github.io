@@ -8,7 +8,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **`admin.html`**: painel (pedidos com som, cardápio, clientes, ajustes)
 - HTML + CSS + JavaScript puro, sem build. Firebase (Firestore + Authentication). Hospedagem no GitHub Pages.
 
-## ✅ Status atual (28/11/2026): no ar
+## ✅ Status atual (29/11/2026): no ar
 
 | | |
 |---|---|
@@ -104,6 +104,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
   - Correção: o primeiro toque depois de abrir o painel às vezes "errava o botão", porque a faixa "ativar o som" sumia no meio do toque.
   - Versão dos arquivos `?v=33`.
 - **Ajustes de 28/11/2026 (3):** grifo dos sabores mais suave (amarelo transparente, com espaço entre eles); **som sempre ligado**: o toque em "Entrar" já libera o som, qualquer toque ou tecla também, e com as **notificações** permitidas o pedido novo avisa mesmo sem tocar na tela ou com o painel minimizado. Versão dos arquivos `?v=34`.
+- **Correções de 29/11/2026:** (1) em Clientes, "Último pedido" conta **dias do calendário** de Salvador: pedido de ontem às 23h aparece "(ontem)", e não "(hoje)"; anteontem aparece "(2d)". (2) Com o 👁️ ligado, o **Total** de pedidos de entrega às vezes voltava a aparecer ao recarregar ou trocar de aba; agora nenhum valor escapa. Versão dos arquivos `?v=35`.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -374,5 +375,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=34` → `?v=35` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=35` → `?v=36` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

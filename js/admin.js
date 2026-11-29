@@ -4,13 +4,13 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=34';
+} from './firebase-config.js?v=35';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=34';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=34';
+import * as U from './utils.js?v=35';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=35';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -174,10 +174,9 @@ function garantirAudio() {
 }
 // A faixa "ativar o som" só some DEPOIS do toque terminar: se sumisse no meio, a tela subia
 // e o toque caía em outro botão (ex.: o primeiro toque no 👁️ depois de abrir o painel).
+// (nunca por tempo: um cronômetro podia esconder a faixa no meio de OUTRO toque)
 function avisoSomDepoisDoToque() {
-  const f = () => setTimeout(atualizarAvisoSom, 0);
-  document.addEventListener('click', f, { once: true });
-  setTimeout(() => { document.removeEventListener('click', f); atualizarAvisoSom(); }, 1500);
+  document.addEventListener('click', () => setTimeout(atualizarAvisoSom, 0), { once: true });
 }
 // qualquer toque, clique ou tecla já libera o som (o navegador exige um gesto da pessoa)
 ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { garantirAudio(); pedirNotificacao(); }, { passive: true }));
@@ -484,11 +483,12 @@ function mascararValores() {
   const b = $('#btn-olho');
   if (b) { b.textContent = ocultar ? '🙈' : '👁️'; b.setAttribute('aria-pressed', String(ocultar)); b.title = ocultar ? 'Mostrar os valores (R$)' : 'Esconder os valores (R$) desta tela'; }
   if (!ocultar) return;
+  // (atenção: RS tem a flag "g"; usar .test() com ela pulava valores alternados — por isso o teste é sem "g")
+  const TEM = new RegExp(RS.source);
   const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
   const nos = [];
-  while (w.nextNode()) if (RS.test(w.currentNode.nodeValue)) nos.push(w.currentNode);
-  nos.forEach((n) => { RS.lastIndex = 0; n.nodeValue = n.nodeValue.replace(RS, 'R$ •••'); });
-  RS.lastIndex = 0;
+  while (w.nextNode()) if (TEM.test(w.currentNode.nodeValue)) nos.push(w.currentNode);
+  nos.forEach((n) => { n.nodeValue = n.nodeValue.replace(RS, 'R$ •••'); });
 }
 $('#btn-olho').addEventListener('click', () => {
   ocultar = !ocultar;
@@ -1279,8 +1279,9 @@ function etiqueta(c) {
   if (n >= 1) return { k: 'novo', html: '<span class="tag tag-novo">Novo</span>' };
   return { k: 'zero', html: '<span class="tag tag-zero">Sem pedidos</span>' };
 }
+// dias de calendário (pedido às 23h de ontem = "ontem", e não "hoje" só porque passaram menos de 24 h)
 function diasSemPedir(ult) {
-  return ult ? Math.floor((Date.now() - ult.getTime()) / 86_400_000) : null;
+  return U.diasCalendario(ult);
 }
 
 function linhasClientes() {
@@ -1335,7 +1336,7 @@ function renderClientes() {
         <td class="num">${fmtBRL(r.totalGasto)}</td>
         <td class="num">${fmtBRL(r.ticket)}</td>
         <td>${U.fmtData(r.prim)}</td>
-        <td>${r.ult ? `${U.fmtData(r.ult)} <small style="color:var(--texto-2)">(${r.dias === 0 ? 'hoje' : `${r.dias}d`})</small>` : '—'}</td>
+        <td>${r.ult ? `${U.fmtData(r.ult)} <small style="color:var(--texto-2)">(${U.textoDias(r.dias)})</small>` : '—'}</td>
       </tr>`).join('')
     : '<tr><td colspan="7" class="vazio">Nenhum cliente encontrado.</td></tr>';
 }

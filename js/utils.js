@@ -155,6 +155,13 @@ export function fechadoAteAgora(loja, agora = new Date()) {
 export const BAIRRO_FORA = '__fora';   // opção "Meu bairro não está na lista"
 export const bairrosLoja = (l) => (Array.isArray(l?.bairros) ? l.bairros.filter((b) => b && b.id && String(b.nome || '').trim()) : []);
 
+/** Quantos dias de CALENDÁRIO (em Salvador) separam a data de hoje: 0 = hoje, 1 = ontem, 2 = anteontem… */
+export function diasCalendario(data, agora = new Date()) {
+  if (!data) return null;
+  return Math.round((horaBahia(agora).meiaNoite - horaBahia(new Date(data)).meiaNoite) / DIA_MS);
+}
+export const textoDias = (d) => (d == null ? '' : d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `${d}d`);
+
 /** "hoje às 18h" / "amanhã às 18h" / "sexta às 18h" para um instante (hora de Salvador) */
 function textoQuando(ms, agora) {
   const a = horaBahia(agora), b = horaBahia(new Date(ms));

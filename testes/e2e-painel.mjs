@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=34';
+const V = 'v=35';
 const shots = path.join(DIR, 'shots-painel');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -88,7 +88,10 @@ await cli.click('[data-sabor="calabresa"]');
 await cli.click('[data-sabor="frango-catupiry"]');
 await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
-await cli.locator('#tela-carrinho label', { hasText: 'Retirar no local' }).click();
+await cli.locator('#tela-carrinho label', { hasText: 'Entrega' }).click();   // entrega: "Total (entrega R$ x)  R$ y" — o caso do print
+await cli.fill('[data-end="rua"]', 'Alto da Bola');
+await cli.fill('[data-end="numero"]', '194');
+await cli.fill('[data-end="bairro"]', 'Centro');
 await cli.locator('#pagamentos label', { hasText: 'Pix' }).click();
 const caixa = await cli.textContent('#info-pix');
 check(caixa.includes('71993695329') && caixa.includes('Nome: Eduardo Magalhães') && caixa.includes('Banco: Nubank'), 'quadro do Pix: chave, "👤 Nome: Eduardo Magalhães" e "🏛️ Banco: Nubank"');
@@ -150,8 +153,32 @@ await nb.reload();
 await nb.waitForSelector('.pedido-card');
 await nb.waitForTimeout(500);
 check(!(await temRS(nb)) && (await nb.textContent('#btn-olho')) === '🙈', 'recarregou a página: continua escondido (lembra no aparelho)');
+// vai para outra aba do painel e volta: continua escondido (inclusive o Total de cada pedido)
+for (let i = 0; i < 3; i++) {
+  await nb.click('[data-view="clientes"]');
+  await nb.click('[data-view="pedidos"]');
+  await nb.waitForTimeout(200);
+}
+const sobrou = await nb.evaluate(() => [...document.querySelectorAll('#v-pedidos *')].filter((e) => e.children.length === 0 && /R\$[\s\u00a0]*\d/.test(e.textContent)).map((e) => e.textContent));
+check(!sobrou.length && await nb.$$eval('.pc-total span:last-child', (els) => els.every((e) => e.textContent.includes('•••'))), `trocou de aba 3 vezes: nenhum valor escapou, nem o Total (${sobrou.join(' | ') || 'ok'})`);
 await nb.click('#btn-olho');
 check(await temRS(nb) && (await nb.textContent('#btn-olho')) === '👁️', 'tocou de novo (primeiro toque depois de abrir a página): valores voltam');
+
+console.log('\n4b) Clientes: "hoje", "ontem" e dias contados pelo calendário');
+await nb.evaluate(async (V) => {
+  const m = await import(`/js/firebase-config.js?${V}`);
+  const meiaNoiteBahia = (d) => { const b = new Date(d.getTime() - 3 * 3600e3); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate()) + 3 * 3600e3; };
+  const hoje0 = meiaNoiteBahia(new Date());
+  const cad = (tel, nome, ms) => m.setDoc(m.doc(m.db, 'clientes', tel), { nome, telefone: tel, totalPedidos: 1, totalGasto: 40, primeiroPedidoEm: m.Timestamp.fromMillis(ms), ultimoPedidoEm: m.Timestamp.fromMillis(ms) });
+  await cad('5571911110001', 'Cliente Ontem Tarde', hoje0 - 30 * 60e3);          // ontem 23:30
+  await cad('5571911110002', 'Cliente Anteontem', hoje0 - 24 * 3600e3 - 60e3);  // anteontem 23:59
+}, V);
+await nb.click('[data-view="clientes"]');
+await nb.waitForTimeout(800);
+const linha = async (nome) => (await nb.locator('tr', { hasText: nome }).textContent()).replace(/\s+/g, ' ');
+check((await linha('Cliente Ontem Tarde')).includes('(ontem)'), `pediu ontem às 23:30: "(ontem)", não "(hoje)"`);
+check((await linha('Cliente Anteontem')).includes('(2d)'), 'pediu anteontem às 23:59: "(2d)", não "(1d)"');
+await nb.click('[data-view="pedidos"]');
 
 console.log('\n5) WhatsApp: no notebook, WhatsApp Web na mesma aba');
 await nb.locator('.pedido-card', { hasText: 'Calabresa' }).locator('[data-pronto]').click();
