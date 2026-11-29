@@ -833,3 +833,17 @@ mark.sabor { background: rgba(255, 212, 59, 0.32); color: inherit; font-weight: 
 .pc-itens .det:has(mark.sabor) { line-height: 1.9; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) mark.sabor { background: rgba(255, 212, 59, 0.22); color: #ffe9a8; } }
 :root[data-theme='dark'] mark.sabor { background: rgba(255, 212, 59, 0.22); color: #ffe9a8; }
+
+/* 📒 Contas (cliente que paga no fim do mês) */
+.tag-conta { background: #ece6ff; color: #4b2db3; margin-left: 8px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tag-conta { background: #2c2350; color: #cbbcff; } }
+.stat-conta strong { font-size: 1rem; }
+.cartao-conta { margin-bottom: 16px; }
+.conta-ativa { background: var(--superficie-2); border: 1px solid var(--borda); border-radius: var(--raio-peq); padding: 12px 14px; }
+.conta-ativa small { display: block; color: var(--texto-2); margin-top: 6px; }
+.conta-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.conta-numeros { margin-top: 10px; padding-top: 6px; border-top: 1px dashed var(--borda); }
+.conta-lista td:nth-child(3) { white-space: normal; font-size: 0.85rem; }
+.tag-pago { background: #e6f4ea; color: #1e7b34; }
+.tag-apagar { background: #fff4d6; color: #8a5a00; }
+.conta-fechada-card .cli-av { background: #ece6ff; }

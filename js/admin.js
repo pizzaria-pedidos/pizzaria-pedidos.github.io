@@ -4,13 +4,14 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=35';
+} from './firebase-config.js?v=36';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=35';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=35';
+import * as U from './utils.js?v=36';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=36';
+import * as C from './contas.js?v=36';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -79,6 +80,7 @@ function pararTudo() {
   S.unsubDia = null;
   S.cfgPreenchida = false;
   pararCustos();
+  C.pararContas();
 }
 
 function tratarErro(e) {
@@ -128,6 +130,7 @@ function iniciarPainel(user) {
   }, tratarErro));
 
   iniciarCustos({ S, tratarErro, abrirModal, fecharModal, mostrarView });
+  C.ouvirContas(tratarErro);
   ouvirNovos();
   if (!$('#f-data').value) $('#f-data').value = hojeISO();
   ouvirDia();
@@ -276,6 +279,7 @@ function ouvirNovos() {
     { includeMetadataChanges: true },
     (snap) => {
       S.novos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      marcarContas(S.novos);
       const n = S.novos.length;
       $('#badge-novos').hidden = !n;
       $('#badge-novos').textContent = n;
@@ -314,6 +318,7 @@ function ouvirDia() {
     ),
     (snap) => {
       S.pedidos = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
+      marcarContas(S.pedidos);
       S.pedidosOk = true;
       renderPedidos();
     },
@@ -441,7 +446,7 @@ function pedidoHTML(p, comAcoes = true) {
   }
   return `<article class="pedido-card ${esc(p.status)}">
     <div class="pc-topo">
-      <span class="pc-num">${U.codigoPedido(p.id)}</span>${p.origem === 'balcao' ? '<span class="tag tag-balcao">🏪 Balcão</span>' : ''}
+      <span class="pc-num">${U.codigoPedido(p.id)}</span>${p.origem === 'balcao' ? '<span class="tag tag-balcao">🏪 Balcão</span>' : ''}${p.naConta ? `<span class="tag tag-conta">📒 ${p.contaFechamento ? 'Conta fechada' : 'Conta'}</span>` : ''}
       <span class="pc-hora">${U.fmtHoraMin(U.toDate(p.criadoEm))}${comAcoes ? '' : ` · ${U.fmtData(U.toDate(p.criadoEm))}`}</span>
       <span class="status st-${esc(p.status)}">${U.STATUS[p.status]?.nome || esc(p.status)}</span>
     </div>
@@ -460,6 +465,7 @@ function pedidoHTML(p, comAcoes = true) {
       <label class="campo"><span>Mudar status / cancelar</span><select data-status="${esc(p.id)}" aria-label="Mudar status">${opcoes}</select></label>
       <button type="button" class="btn btn-sec btn-peq" data-ajustar="${esc(p.id)}">💸 ${p.ajuste ? 'Mudar o ajuste de valor' : 'Ajustar valor'}</button>
       ${p.clienteTel ? `<a class="link" href="${esc(linkZap(p.clienteTel))}" ${alvoZap()}>Conversar no WhatsApp (sem mensagem)</a>` : ''}
+      ${p.clienteTel && !p.contaFechamento ? `<button type="button" class="link" data-conta="${esc(p.id)}">${p.naConta ? '📒 Tirar da conta (entra no balanço do dia)' : '📒 Lançar na conta (sai do balanço do dia)'}</button>` : ''}
       <button type="button" class="link link-perigo" data-excluir="${esc(p.id)}">🗑️ Excluir pedido</button>
     </details>` : ''}
   </article>`;
@@ -499,13 +505,15 @@ $('#btn-olho').addEventListener('click', () => {
 
 function renderPedidos(carregando = false) {
   if (S.view !== 'pedidos') return;
-  const validos = S.pedidos.filter((p) => p.status !== 'cancelado');
+  const validos = S.pedidos.filter((p) => p.status !== 'cancelado' && !C.foraDoDia(p));
   const fat = validos.reduce((t, p) => t + U.valorRecebido(p), 0);
+  const naConta = S.pedidos.filter((p) => p.status !== 'cancelado' && C.foraDoDia(p));
   $('#stats').innerHTML = `
     <div class="stat"><small>Pedidos</small><strong>${validos.length}</strong></div>
     <div class="stat"><small>Faturamento</small><strong>${fmtBRL(fat)}</strong></div>
     <div class="stat"><small>Ticket médio</small><strong>${fmtBRL(validos.length ? fat / validos.length : 0)}</strong></div>
-    <div class="stat"><small>⏱️ Preparo médio</small><strong>${preparoMedio(validos)}</strong></div>`;
+    <div class="stat"><small>⏱️ Preparo médio</small><strong>${preparoMedio(validos)}</strong></div>
+    ${naConta.length ? `<div class="stat stat-conta"><small>📒 Na conta (fora do faturamento)</small><strong>${naConta.length} · ${fmtBRL(naConta.reduce((t, p) => t + U.valorRecebido(p), 0))}</strong></div>` : ''}`;
   const filtro = $('#f-status').value;
   const lista = S.pedidos.filter((p) => !filtro || p.status === filtro);
   const el = $('#lista-pedidos-admin');
@@ -563,6 +571,8 @@ $('#lista-pedidos-admin').addEventListener('click', (e) => {
   if (aj) { abrirAjuste(aj.dataset.ajustar); return; }
   const ex = e.target.closest('[data-excluir]');
   if (ex) { confirmarExcluirPedido(ex.dataset.excluir); return; }
+  const ct = e.target.closest('[data-conta]');
+  if (ct) { alternarConta(ct.dataset.conta); return; }
   const b = e.target.closest('[data-avancar]');
   if (b) mudarStatus(b.dataset.avancar, b.dataset.para);
 });
@@ -1330,7 +1340,7 @@ function renderClientes() {
 
   $('#tabela-clientes tbody').innerHTML = rows.length
     ? rows.map((r) => `<tr data-cli="${esc(r.id)}" class="${r.sumido ? 'sumido' : ''}">
-        <td><b>${esc(r.nome)}</b>${apelidoHTML(r.id)} ${r.etq.html} ${r.sumido ? `<span class="tag tag-sumido">sumido há ${r.dias}d</span>` : ''}</td>
+        <td><b>${esc(r.nome)}</b>${apelidoHTML(r.id)} ${r.etq.html} ${C.contaDe(r.id) ? '<span class="tag tag-conta">📒 Conta</span>' : ''} ${r.sumido ? `<span class="tag tag-sumido">sumido há ${r.dias}d</span>` : ''}</td>
         <td>${U.fmtTel(r.telefone)}</td>
         <td class="num">${r.totalPedidos}</td>
         <td class="num">${fmtBRL(r.totalGasto)}</td>
@@ -1404,11 +1414,13 @@ async function abrirCliente(id) {
     <div class="pc-bloco" style="margin-bottom:8px">📱 ${U.fmtTel(r.telefone)}<br>
       📅 Cliente desde ${U.fmtData(r.prim || U.toDate(r.criadoEm))} · último pedido ${U.fmtData(r.ult)}</div>
     <div class="pc-bloco" style="margin-bottom:16px">📍 ${e ? esc(enderecoTexto({ tipo: 'entrega', endereco: e }).replace(/^🛵 /, '')) : 'Nenhum endereço salvo'}</div>
+    <div class="cartao-conta" id="cli-conta"></div>
     <h3 style="margin-bottom:10px">Histórico de pedidos</h3>
     <div id="cli-historico" class="lista-pedidos" style="grid-template-columns:1fr"><span class="sk sk-card"></span></div>`,
     `<button type="button" class="btn btn-perigo" id="cli-apagar">🗑️ Apagar cliente</button>
      <a class="btn btn-whats" href="${esc(U.linkWhats(r.telefone))}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`);
   $('#cli-apagar').addEventListener('click', () => confirmarApagarCliente(r));
+  renderContaCliente(r);
   try {
     const snap = await getDocs(query(collection(db, 'pedidos'), where('clienteTel', '==', r.telefone)));
     const peds = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
@@ -1624,4 +1636,67 @@ $('#btn-seed').addEventListener('click', async () => {
     U.toast('Cardápio de exemplo cadastrado ✓');
     preencherConfig(); // mostra no formulário a config de exemplo recém-criada
   } catch (e) { tratarErro(e); U.toast('Erro ao cadastrar exemplo.', 'erro-t'); }
+});
+
+// =====================================================================
+//  📒 Cliente de conta (paga no fim do mês) — ver js/contas.js
+// =====================================================================
+const marcando = new Set();
+/** Pedido de cliente de conta entra na conta sozinho (fica fora do faturamento/balanço do dia) */
+function marcarContas(lista) {
+  if (!C.contasCarregadas()) return;
+  for (const p of lista || []) {
+    if (marcando.has(p.id) || !C.deveIrParaConta(p)) continue;
+    marcando.add(p.id);
+    updateDoc(doc(db, 'pedidos', p.id), { naConta: true }).catch((e) => { marcando.delete(p.id); tratarErro(e); });
+  }
+}
+C.aoMudarContas(() => {
+  marcarContas(S.pedidos);
+  marcarContas(S.novos);
+  if (S.view === 'pedidos') renderPedidos();
+  if (S.view === 'clientes') renderClientes();
+  if ($('#cli-conta')) renderContaCliente();
+});
+async function alternarConta(id) {
+  const p = S.pedidos.find((x) => x.id === id);
+  if (!p || p.contaFechamento) return;
+  const ir = !p.naConta;
+  try {
+    await updateDoc(doc(db, 'pedidos', id), { naConta: ir });
+    U.toast(ir ? `Pedido ${U.codigoPedido(id)} lançado na conta 📒` : `Pedido ${U.codigoPedido(id)} tirado da conta: entra no balanço do dia`);
+  } catch (e) { tratarErro(e); U.toast('Não foi possível mudar.', 'erro-t'); }
+}
+let contaClienteAtual = null;
+function renderContaCliente(r = contaClienteAtual) {
+  contaClienteAtual = r;
+  const el = $('#cli-conta');
+  if (!el || !r) return;
+  const c = C.contaDe(r.telefone);
+  el.innerHTML = c
+    ? `<div class="conta-ativa">📒 <b>Cliente de conta</b> · acréscimo de <b>${String(c.taxa || 0).replace('.', ',')}%</b> no fechamento
+        <div class="conta-botoes"><button type="button" class="btn btn-sec btn-peq" data-conta-cfg>✏️ Mudar %</button>
+        <button type="button" class="btn btn-sec btn-peq" data-conta-sair>Deixar de ser conta</button></div>
+        <small>Os pedidos dele entram na lista normal, mas ficam fora do faturamento e do balanço do dia até você fechar a conta em 🔒 → 🤝 Contas.</small></div>`
+    : `<button type="button" class="btn btn-sec btn-peq" data-conta-cfg>📒 Tornar cliente de conta (paga no fim do mês)</button>`;
+}
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-conta-cfg]')) {
+    const r = contaClienteAtual;
+    if (!r) return;
+    const atual = C.contaDe(r.telefone);
+    const txt = prompt(`Acréscimo da conta de ${r.nome} (%)\nEx.: 5 → no fechamento, o total ganha +5%. Use 0 para sem acréscimo.`, atual ? String(atual.taxa ?? 0).replace('.', ',') : '5');
+    if (txt == null) return;
+    const taxa = Number(String(txt).replace(',', '.').replace(/[^\d.]/g, ''));
+    if (!Number.isFinite(taxa) || taxa < 0 || taxa > 100) { U.toast('Porcentagem inválida.', 'erro-t'); return; }
+    try {
+      await C.salvarClienteConta(r.telefone, { nome: r.nome, taxa, ativa: true });
+      U.toast(atual ? `Acréscimo de ${r.nome}: ${txt}% ✓` : `${r.nome} agora é cliente de conta 📒 (os próximos pedidos entram na conta)`);
+    } catch (err) { tratarErro(err); U.toast('Erro ao salvar.', 'erro-t'); }
+  }
+  if (e.target.closest('[data-conta-sair]')) {
+    const r = contaClienteAtual;
+    if (!r || !confirm(`${r.nome} deixa de ser cliente de conta? Os próximos pedidos voltam a entrar no balanço do dia. Os pedidos que já estão na conta continuam lá até você fechar.`)) return;
+    try { await C.tirarClienteConta(r.telefone); U.toast(`${r.nome} não é mais cliente de conta`); } catch (err) { tratarErro(err); }
+  }
 });

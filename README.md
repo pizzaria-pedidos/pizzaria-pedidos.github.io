@@ -105,6 +105,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
   - Versão dos arquivos `?v=33`.
 - **Ajustes de 28/11/2026 (3):** grifo dos sabores mais suave (amarelo transparente, com espaço entre eles); **som sempre ligado**: o toque em "Entrar" já libera o som, qualquer toque ou tecla também, e com as **notificações** permitidas o pedido novo avisa mesmo sem tocar na tela ou com o painel minimizado. Versão dos arquivos `?v=34`.
 - **Correções de 29/11/2026:** (1) em Clientes, "Último pedido" conta **dias do calendário** de Salvador: pedido de ontem às 23h aparece "(ontem)", e não "(hoje)"; anteontem aparece "(2d)". (2) Com o 👁️ ligado, o **Total** de pedidos de entrega às vezes voltava a aparecer ao recarregar ou trocar de aba; agora nenhum valor escapa. Versão dos arquivos `?v=35`.
+- **Novidade de 29/11/2026: 📒 Cliente de conta** (compra no mês e paga depois). Pedidos aparecem normais para fazer, mas ficam fora do faturamento e do balanço até a conta fechar. Área 🔒 → 🤝 Contas com total, acréscimo %, custo, lucro, extrato e fechamento. Versão dos arquivos `?v=36`. **Para revisar com o Eduardo.**
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -221,6 +222,13 @@ Dica: salve o link como **mensagem rápida** no WhatsApp Business (ex.: `/cardap
 - **👁️ Esconder os valores (alguém olhando a tela):** na tela **Pedidos**, toque no **olho 👁️** ao lado do título. Todo valor em reais vira **"R$ •••"** (faturamento, ticket médio, itens, totais, quanto o cliente já gastou), e o olho vira **🙈**. Toque de novo para mostrar. **Cada aparelho é independente:** esconder no notebook não esconde no celular, e o aparelho lembra a sua escolha até você tocar de novo.
 - **Sabores em destaque:** no card do pedido, cada sabor aparece **grifado em amarelo**, para achar rápido.
 - **WhatsApp Web no notebook:** o **📲 Informar cliente** (e "Avisar de novo") abre direto o **WhatsApp Web**, **sempre na mesma aba**. O primeiro aviso abre uma aba nova; os seguintes **reaproveitam essa aba** e só trocam de conversa. **Dica:** use essa aba para o WhatsApp Web no dia a dia; se você abrir o WhatsApp Web por outra aba sua, o navegador não consegue reaproveitar aquela. No celular, continua abrindo o aplicativo do WhatsApp.
+- **📒 Cliente de conta (paga no fim do mês):**
+  1. **Tornar alguém cliente de conta:** **Clientes** → toque no cliente → **📒 Tornar cliente de conta** → digite a **porcentagem** de acréscimo (ex.: 5; use 0 para sem acréscimo). Para mudar depois: **✏️ Mudar %**. Para parar: **Deixar de ser conta**.
+  2. **Pedidos dele:** chegam normais na tela de Pedidos (com som, sabores, tudo) e ganham a etiqueta **📒 Conta**. **Não entram** no faturamento do dia nem no Balanço; aparecem à parte como "📒 Na conta".
+     - Pedido que não devia ir para a conta (ou o contrário): **⋯ Mais opções → 📒 Tirar da conta / Lançar na conta**.
+  3. **Ver a conta:** 🔒 → **🤝 Contas** → **Abrir** no cliente. Mostra cada pedido (data, código, o que pediu, valor), o **subtotal**, o **acréscimo** (%), o **total a cobrar**, o **custo** e o **lucro** (produtos + acréscimo − custo; taxas de entrega à parte).
+  4. **📄 Mandar extrato no WhatsApp** abre o WhatsApp do cliente com o extrato pronto (pedidos, acréscimo, total e a sua chave Pix). **📋 Copiar extrato** copia o mesmo texto.
+  5. **✅ Fechar conta:** guarda o fechamento. O total, o custo e o lucro **entram no Balanço do dia do fechamento**, e a conta em aberto zera. Em **Contas fechadas** dá para mandar o extrato de novo, **✅ Marcar como pago** e, se fechou por engano, **Desfazer fechamento**.
 - **💸 Ajustar valor (desconto, cortesia, divergência):** quando o cliente pagou um valor diferente do pedido:
   1. Em **Pedidos**, escolha o **dia** do pedido no campo de data.
   2. No card do pedido, toque em **⋯ Mais opções → 💸 Ajustar valor**.
@@ -375,5 +383,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=35` → `?v=36` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=36` → `?v=37` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

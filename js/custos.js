@@ -8,10 +8,11 @@
 //    custosPedidos/{id}   → custo/venda/lucro gravados de cada pedido
 // =====================================================================
 import {
-  db, doc, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=35';
-import * as U from './utils.js?v=35';
-import * as N from './notas.js?v=35';
+  db, doc, getDoc, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
+} from './firebase-config.js?v=36';
+import * as U from './utils.js?v=36';
+import * as N from './notas.js?v=36';
+import * as C from './contas.js?v=36';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -477,12 +478,12 @@ export function sairCustos() {
 // ---------------------------------------------------------------------
 //  Render
 // ---------------------------------------------------------------------
-const ABAS = [['balanco', '📒', 'Balanço'], ['nota', '📥', 'Nota fiscal'], ['fichas', '📋', 'Fichas'], ['lucro', '💲', 'Lucro'], ['gramas', '⚖️', 'Gramas']];
+const ABAS = [['balanco', '📒', 'Balanço'], ['contas', '🤝', 'Contas'], ['nota', '📥', 'Nota fiscal'], ['fichas', '📋', 'Fichas'], ['lucro', '💲', 'Lucro'], ['gramas', '⚖️', 'Gramas']];
 const FICHAS = [['ingredientes', '🧾 Ingredientes'], ['massa', 'Massa'], ['base', 'Base e tamanhos'], ['sabores', 'Sabores'], ['bordas', 'Bordas'], ['adicionais', 'Adicionais'], ['simples', 'Bebidas e outros']];
 
 function render() {
   if (!aberto) return;
-  if (TAB !== 'balanco') unsubBal.splice(0).forEach((u) => u());
+  if (TAB !== 'balanco' && TAB !== 'contas') unsubBal.splice(0).forEach((u) => u());
   const el = $('#v-custos');
   el.innerHTML = `
     <div class="view-topo"><h1>🔒 Custos e lucro</h1><span id="cu-salvo" class="cu-salvo"></span>
@@ -491,6 +492,7 @@ function render() {
     ${TAB === 'fichas' ? `<div class="subabas cu-fichas">${FICHAS.map(([k, t]) => `<button type="button" data-cu="ficha" data-v="${k}" class="${FICHA === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>` : ''}
     <div id="cu-corpo">${corpo()}</div>`;
   if (TAB === 'balanco') ouvirBalanco();
+  if (TAB === 'contas') ouvirContasPedidos();
   statusSalvo();
 }
 function corpo() {
@@ -498,6 +500,7 @@ function corpo() {
   if (TAB === 'gramas') return viewGramas();
   if (TAB === 'nota') return viewNota();
   if (TAB === 'balanco') return '<div id="cu-bal"><span class="sk sk-card"></span></div>';
+  if (TAB === 'contas') return '<div id="cu-contas"><span class="sk sk-card"></span></div>';
   return { ingredientes: viewIngredientes, massa: viewMassa, base: viewBase, sabores: viewSabores, bordas: viewBordas, adicionais: viewAdicionais, simples: viewSimples }[FICHA]();
 }
 
@@ -1108,9 +1111,14 @@ function renderBalanco() {
   const el = $('#cu-bal');
   if (!el || !BAL.peds || !BAL.salvos) return;
   const hoje = DIA.getTime() === inicioDia(new Date()).getTime();
-  const ps = BAL.peds.filter((x) => x.status !== 'cancelado')
+  const todos = BAL.peds.filter((x) => x.status !== 'cancelado')
     .sort((a, b) => (U.toDate(a.criadoEm)?.getTime() || 0) - (U.toDate(b.criadoEm)?.getTime() || 0));
+  // 📒 pedidos de cliente de conta: ficam fora do balanço do dia (entram quando a conta fecha)
+  const ps = todos.filter((x) => !C.foraDoDia(x));
+  const naConta = todos.filter((x) => C.foraDoDia(x) && !x.contaFechamento);   // ainda em aberto
+  const fechs = C.fechamentosNoDia(DIA.getTime(), DIA.getTime() + 86_400_000);
   let venda = 0, custo = 0, taxas = 0, avisos = 0, naHora = 0;
+  fechs.forEach((f) => { venda += f.vendaProdutos + f.acrescimo; custo += f.custo; taxas += f.entrega; });
   const calcs = ps.map((x) => {
     const c = BAL.salvos[x.id] || calcPedido(x);
     if (!BAL.salvos[x.id]) naHora++;
@@ -1125,14 +1133,20 @@ function renderBalanco() {
       <b>${hoje ? 'Hoje · ' : ''}${U.DIAS_NOME[U.DIAS[DIA.getDay()]]}, ${U.fmtData(DIA)}</b>
       <button type="button" class="btn btn-sec btn-peq" data-cu="dia" data-d="1" ${hoje ? 'disabled' : ''} aria-label="Próximo dia">▶</button></div>
     <div class="cartao">
-      ${linhaRes(`Vendido em produtos (${ps.length} pedido${ps.length === 1 ? '' : 's'})`, brl(venda))}
+      ${linhaRes(`Vendido em produtos (${ps.length} pedido${ps.length === 1 ? '' : 's'}${fechs.length ? ` + ${fechs.length} conta${fechs.length === 1 ? '' : 's'} fechada${fechs.length === 1 ? '' : 's'}` : ''})`, brl(venda))}
       ${linhaRes('💵 Dinheiro do <b>custo</b><small>separar para repor ingredientes e bebidas</small>', brl(custo))}
       ${destaque('💰 Dinheiro do <b>lucro</b>', brl(venda - custo))}
       ${taxas ? linhaRes('Taxas de entrega (à parte, fora do lucro)', brl(taxas), 'cu-sep') : ''}
     </div>
     ${avisos ? `<div class="cu-aviso">⚠️ ${avisos} item(ns) estão sem ficha preenchida, então o custo está incompleto (o lucro aparece maior do que é). Preencha nas Fichas e depois toque em “Recalcular”.</div>` : ''}
-    ${naHora ? `<div class="cu-aviso cu-info">ℹ️ ${naHora} pedido(s) deste dia ainda não têm o custo gravado e estão sendo calculados com as fichas de agora. Toque em “Recalcular” para gravar.</div>` : ''}`;
-  if (!ps.length) { el.innerHTML = `${h}<p class="vazio">Nenhum pedido neste dia.</p>`; return; }
+    ${naHora ? `<div class="cu-aviso cu-info">ℹ️ ${naHora} pedido(s) deste dia ainda não têm o custo gravado e estão sendo calculados com as fichas de agora. Toque em “Recalcular” para gravar.</div>` : ''}
+    ${naConta.length ? `<div class="cu-aviso cu-info">📒 ${naConta.length} pedido(s) de cliente de conta neste dia (${brl(naConta.reduce((t, x) => t + U.valorRecebido(x), 0))}) <b>não entram</b> neste balanço: entram no dia em que a conta for fechada (🤝 Contas).</div>` : ''}
+    ${fechs.map((f) => `<div class="cartao cli-card conta-fechada-card"><div class="cli-head"><span class="cli-av">📒</span>
+        <div><b class="cli-nm">Conta fechada: ${esc(f.nome)}</b><small>${f.qtd} pedido(s) de ${U.fmtData(new Date(f.de))} a ${U.fmtData(new Date(f.ate))}</small></div></div>
+        <div class="tot">${linhaRes('Venda (produtos + acréscimo)', brl(f.vendaProdutos + f.acrescimo))}${linhaRes('Custo', brl(f.custo))}
+        ${linhaRes('<b>Lucro</b>', `<span class="${f.lucro < 0 ? 'neg' : 'okc'}" style="font-size:1.15rem">${brl(f.lucro)}</span>`)}
+        ${f.entrega ? linhaRes('Taxas de entrega (fora do lucro)', brl(f.entrega)) : ''}${linhaRes('Total da conta', brl(f.total))}</div></div>`).join('')}`;
+  if (!ps.length) { el.innerHTML = `${h}${fechs.length ? '' : '<p class="vazio">Nenhum pedido neste dia.</p>'}`; return; }
   const aj = U.descontoAjuste;
   h += '<h2 class="cu-h2">Pedido por pedido</h2>';
   ps.forEach((x, i) => {
@@ -1213,6 +1227,13 @@ document.addEventListener('click', (e) => {
   const a = t.dataset.cu;
   if (a === 'sair') { sairCustos(); ctx.mostrarView('pedidos'); return; }
   if (a === 'tab') { TAB = t.dataset.v; render(); return; }
+  if (a === 'contaVer') { CONTA_SEL = t.dataset.tel; renderContas(); return; }
+  if (a === 'contaVoltar') { CONTA_SEL = ''; renderContas(); return; }
+  if (a === 'contaExtrato') { enviarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
+  if (a === 'contaCopiar') { copiarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
+  if (a === 'contaFechar') { fecharConta(t.dataset.tel); return; }
+  if (a === 'contaPago') { marcarPago(t.dataset.fech); return; }
+  if (a === 'contaDesfazer') { desfazerFechamento(t.dataset.fech); return; }
   if (a === 'ficha') { FICHA = t.dataset.v; render(); return; }
   if (a === 'sabSel') { SABSEL = t.dataset.id; render(); return; }
   if (a === 'borSel') { BORSEL = t.dataset.id; render(); return; }
@@ -1337,3 +1358,183 @@ document.addEventListener('change', (e) => {
   if (e.target.closest('#v-custos [data-nl]')) { notaMudou(e.target, true); return; }
   if (e.target.matches('#v-custos select[data-ci]')) aoEditar(e);
 });
+
+// =====================================================================
+//  🤝 Contas — clientes que pagam no fim do mês (ver js/contas.js)
+// =====================================================================
+let CONTA_SEL = '';
+let CONTA_PEDS = null;            // pedidos com naConta: true
+const CUSTO_CACHE = {};           // custosPedidos/{id} já lidos
+C.aoMudarContas(() => { if (aberto && TAB === 'contas') renderContas(); if (aberto && TAB === 'balanco') renderBalanco(); });
+
+function ouvirContasPedidos() {
+  unsubBal.splice(0).forEach((u) => u());
+  CONTA_PEDS = null;
+  unsubBal.push(onSnapshot(query(collection(db, 'pedidos'), where('naConta', '==', true)), async (s) => {
+    CONTA_PEDS = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.status !== 'cancelado');
+    // custo gravado de cada pedido (o do momento do pedido); se não tiver, calcula com as fichas de agora
+    await Promise.all(CONTA_PEDS.filter((p) => !(p.id in CUSTO_CACHE)).map(async (p) => {
+      try { const d = await getDoc(doc(db, 'custosPedidos', p.id)); CUSTO_CACHE[p.id] = d.exists() ? d.data() : null; } catch { CUSTO_CACHE[p.id] = null; }
+    }));
+    renderContas();
+  }, ctx.tratarErro));
+}
+const custoDoPedido = (p) => CUSTO_CACHE[p.id] || calcPedido(p);
+
+/** Conta em aberto de um cliente: pedidos ainda não fechados + totais */
+function resumoConta(tel) {
+  const cfg = C.contaDe(tel) || C.CONTAS.clientes[tel] || {};
+  const peds = (CONTA_PEDS || []).filter((p) => p.clienteTel === tel && !p.contaFechamento)
+    .sort((a, b) => (U.toDate(a.criadoEm)?.getTime() || 0) - (U.toDate(b.criadoEm)?.getTime() || 0));
+  let vendaProdutos = 0, entrega = 0, subtotal = 0, custo = 0, semFicha = 0;
+  const linhas = peds.map((p) => {
+    const c = custoDoPedido(p);
+    const valor = U.valorRecebido(p);
+    vendaProdutos += c.venda - U.descontoAjuste(p);
+    entrega += p.taxaEntrega || 0;
+    subtotal += valor;
+    custo += c.custo;
+    semFicha += c.linhas.filter((l) => l.aviso).length;
+    const d = U.toDate(p.criadoEm);
+    return { id: p.id, data: d ? U.fmtData(d).slice(0, 5) : '', codigo: U.codigoPedido(p.id), desc: C.resumoItens(p), valor };
+  });
+  const taxa = num(cfg.taxa);
+  const acrescimo = U.round2(subtotal * taxa / 100);
+  const total = U.round2(subtotal + acrescimo);
+  const de = peds.length ? U.toDate(peds[0].criadoEm)?.getTime() : null;
+  const ate = peds.length ? U.toDate(peds[peds.length - 1].criadoEm)?.getTime() : null;
+  return {
+    tel, nome: cfg.nome || tel, taxa, peds, linhas, de, ate, semFicha,
+    vendaProdutos: U.round2(vendaProdutos), entrega: U.round2(entrega), subtotal: U.round2(subtotal),
+    acrescimo, total, custo: U.round2(custo), lucro: U.round2(vendaProdutos + acrescimo - custo),
+  };
+}
+
+function renderContas() {
+  const el = $('#cu-contas');
+  if (!el) return;
+  if (!C.contasCarregadas() || !CONTA_PEDS) { el.innerHTML = '<span class="sk sk-card"></span>'; return; }
+  if (CONTA_SEL) { el.innerHTML = detalheConta(CONTA_SEL); return; }
+  const cls = C.clientesConta();
+  // quem deixou de ser conta mas ainda tem pedido em aberto também aparece
+  const outros = [...new Set((CONTA_PEDS || []).filter((p) => !p.contaFechamento && !C.contaDe(p.clienteTel)).map((p) => p.clienteTel))]
+    .map((tel) => ({ tel, nome: C.CONTAS.clientes[tel]?.nome || (CONTA_PEDS.find((p) => p.clienteTel === tel)?.clienteNome) || tel }));
+  const todos = [...cls, ...outros];
+  let h = `<h2 class="cu-h2">🤝 Contas (pagam no fim do mês)</h2>
+    ${p('Os pedidos de cliente de conta aparecem normalmente em Pedidos, mas <b>não entram</b> no faturamento nem no balanço do dia. Quando você <b>fecha a conta</b>, o total (com o acréscimo) entra no balanço do dia do fechamento.')}
+    ${p('Para tornar alguém cliente de conta: <b>Clientes</b> → toque no cliente → <b>📒 Tornar cliente de conta</b>.')}`;
+  if (!todos.length) return void (el.innerHTML = `${h}<div class="cartao"><p class="vazio">Nenhum cliente de conta ainda.</p></div>`);
+  let totAberto = 0;
+  h += `<div class="cartao"><div class="tbl"><table class="res"><tr><th>Cliente</th><th>Pedidos</th><th>Em aberto</th><th>Com acréscimo</th><th></th></tr>
+    ${todos.map((c) => {
+      const r = resumoConta(c.tel);
+      totAberto += r.total;
+      return `<tr><td><b>${esc(r.nome)}</b><br><small>${esc(U.fmtTel(c.tel))} · ${String(r.taxa).replace('.', ',')}%${C.contaDe(c.tel) ? '' : ' · <i>não é mais conta</i>'}</small></td>
+        <td>${r.peds.length}</td><td>${brl(r.subtotal)}</td><td><b>${brl(r.total)}</b></td>
+        <td><button type="button" class="btn btn-sec btn-peq" data-cu="contaVer" data-tel="${esc(c.tel)}">Abrir</button></td></tr>`;
+    }).join('')}</table></div>
+    ${linhaRes('Total a receber (todas as contas)', `<b>${brl(totAberto)}</b>`, 'cu-sep')}</div>`;
+  el.innerHTML = h;
+}
+
+function detalheConta(tel) {
+  const r = resumoConta(tel);
+  const fechs = C.fechamentosDe(tel);
+  const per = r.de ? `${U.fmtData(new Date(r.de))} a ${U.fmtData(new Date(r.ate))}` : '—';
+  return `<p><button type="button" class="btn btn-sec btn-peq" data-cu="contaVoltar">← Todas as contas</button></p>
+    <h2 class="cu-h2">📒 ${esc(r.nome)}</h2>
+    ${p(`${esc(U.fmtTel(tel))} · acréscimo de <b>${String(r.taxa).replace('.', ',')}%</b> no fechamento (mude em Clientes → ${esc(r.nome)})`)}
+    <div class="cartao"><b>Conta em aberto</b> <small style="color:var(--texto-2)">· ${per}</small>
+      ${r.linhas.length ? `<div class="tbl"><table class="res conta-lista"><tr><th>Data</th><th>Pedido</th><th>O que pediu</th><th>Valor</th></tr>
+        ${r.linhas.map((l) => `<tr><td>${esc(l.data)}</td><td>${esc(l.codigo)}</td><td>${esc(l.desc)}</td><td>${brl(l.valor)}</td></tr>`).join('')}</table></div>` : '<p class="vazio">Nenhum pedido em aberto.</p>'}
+      ${linhaRes(`Subtotal (${r.peds.length} pedido${r.peds.length === 1 ? '' : 's'})`, brl(r.subtotal), 'cu-sep')}
+      ${linhaRes(`Acréscimo da conta (${String(r.taxa).replace('.', ',')}%)`, brl(r.acrescimo))}
+      ${destaque('💰 <b>Total a cobrar</b>', brl(r.total))}
+      <div class="conta-numeros">
+        ${linhaRes('💵 Custo (ingredientes e bebidas)', brl(r.custo))}
+        ${linhaRes('💰 Lucro (produtos + acréscimo − custo)', `<b class="${r.lucro < 0 ? 'neg' : 'okc'}">${brl(r.lucro)}</b>`)}
+        ${r.entrega ? linhaRes('Taxas de entrega (à parte, fora do lucro)', brl(r.entrega)) : ''}
+      </div>
+      ${r.semFicha ? `<div class="cu-aviso">⚠️ ${r.semFicha} item(ns) sem ficha de custo: o custo está incompleto.</div>` : ''}
+      ${r.peds.length ? `<div class="conta-botoes">
+        <button type="button" class="btn btn-whats" data-cu="contaExtrato" data-tel="${esc(tel)}">📄 Mandar extrato no WhatsApp</button>
+        <button type="button" class="btn btn-sec" data-cu="contaCopiar" data-tel="${esc(tel)}">📋 Copiar extrato</button>
+        <button type="button" class="btn btn-primario" data-cu="contaFechar" data-tel="${esc(tel)}">✅ Fechar conta</button></div>` : ''}
+    </div>
+    ${fechs.length ? `<h2 class="cu-h2">Contas fechadas</h2>${fechs.map((f) => `<div class="cartao conta-fech">
+      <div class="cu-item"><span><b>${U.fmtData(new Date(f.fechadaEm))}</b> · ${f.qtd} pedido(s) de ${U.fmtData(new Date(f.de))} a ${U.fmtData(new Date(f.ate))}</span>
+        <span class="tag ${f.pago ? 'tag-pago' : 'tag-apagar'}">${f.pago ? '✅ Pago' : '⏳ A receber'}</span></div>
+      ${linhaRes('Total cobrado (com acréscimo)', `<b>${brl(f.total)}</b>`)}${linhaRes('Custo', brl(f.custo))}${linhaRes('Lucro', `<b class="${f.lucro < 0 ? 'neg' : 'okc'}">${brl(f.lucro)}</b>`)}
+      <div class="conta-botoes">
+        <button type="button" class="btn btn-sec btn-peq" data-cu="contaExtrato" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📄 Extrato</button>
+        <button type="button" class="btn btn-sec btn-peq" data-cu="contaCopiar" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📋 Copiar</button>
+        <button type="button" class="btn btn-sec btn-peq" data-cu="contaPago" data-fech="${esc(f.id)}">${f.pago ? 'Marcar como não pago' : '✅ Marcar como pago'}</button>
+        <button type="button" class="link link-perigo" data-cu="contaDesfazer" data-fech="${esc(f.id)}">Desfazer fechamento</button></div></div>`).join('')}` : ''}`;
+}
+
+function textoDaConta(tel, fechId) {
+  if (fechId) {
+    const f = C.CONTAS.fechamentos[fechId];
+    return f ? C.textoExtrato({ loja: ctx.S.loja, nome: f.nome, linhas: f.linhas || [], subtotal: f.subtotal, taxa: f.taxa, acrescimo: f.acrescimo, total: f.total, de: f.de, ate: f.ate, fechado: true }) : '';
+  }
+  const r = resumoConta(tel);
+  return C.textoExtrato({ loja: ctx.S.loja, ...r, fechado: false });
+}
+function enviarExtrato(tel, fechId) {
+  const txt = textoDaConta(tel, fechId);
+  if (!txt) return;
+  window.open(U.linkWhats(tel, txt), '_blank', 'noopener');
+}
+function copiarExtrato(tel, fechId) {
+  const txt = textoDaConta(tel, fechId);
+  navigator.clipboard?.writeText(txt).then(() => U.toast('Extrato copiado ✓'), () => U.toast('Não foi possível copiar.', 'erro-t'));
+}
+function fecharConta(tel) {
+  const r = resumoConta(tel);
+  if (!r.peds.length) return;
+  ctx.abrirModal(`✅ Fechar a conta de ${r.nome}`, `
+    <p style="margin-bottom:10px">${r.peds.length} pedido(s) de ${U.fmtData(new Date(r.de))} a ${U.fmtData(new Date(r.ate))}.</p>
+    <div class="cartao">${linhaRes('Subtotal', brl(r.subtotal))}${linhaRes(`Acréscimo (${String(r.taxa).replace('.', ',')}%)`, brl(r.acrescimo))}
+      ${destaque('Total a cobrar', brl(r.total))}${linhaRes('Custo', brl(r.custo))}${linhaRes('Lucro', brl(r.lucro))}</div>
+    ${p('Ao fechar: esse total, o custo e o lucro <b>entram no balanço de hoje</b>; os pedidos saem da conta em aberto e o fechamento fica guardado aqui, com o extrato. Depois mande o extrato para o cliente.')}
+    <p class="erro" id="cf-erro"></p>`,
+  `<button type="button" class="btn btn-sec" data-fechar>Voltar</button>
+   <button type="button" class="btn btn-primario" id="cf-ok">✅ Fechar conta</button>`);
+  $('#cf-ok').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const id = uid();
+    const f = {
+      tel, nome: r.nome, pedidos: r.peds.map((x) => x.id), linhas: r.linhas.map(({ data, codigo, desc, valor }) => ({ data, codigo, desc, valor })),
+      de: r.de, ate: r.ate, qtd: r.peds.length, vendaProdutos: r.vendaProdutos, entrega: r.entrega, subtotal: r.subtotal,
+      taxa: r.taxa, acrescimo: r.acrescimo, total: r.total, custo: r.custo, lucro: r.lucro, fechadaEm: Date.now(), pago: false,
+    };
+    try {
+      await C.salvarFechamento(id, f);
+      const b = writeBatch(db);
+      r.peds.forEach((x) => b.update(doc(db, 'pedidos', x.id), { contaFechamento: id }));
+      await b.commit();
+      ctx.fecharModal();
+      U.toast(`Conta de ${r.nome} fechada: ${brl(r.total)} ✓`);
+    } catch (err) {
+      ctx.tratarErro(err);
+      $('#cf-erro').textContent = 'Não foi possível fechar. Confira a internet e tente de novo.';
+      e.target.disabled = false;
+    }
+  });
+}
+async function marcarPago(id) {
+  const f = C.CONTAS.fechamentos[id];
+  if (!f) return;
+  try { await C.salvarFechamento(id, { ...f, pago: !f.pago, pagoEm: !f.pago ? Date.now() : null }); } catch (e) { ctx.tratarErro(e); }
+}
+async function desfazerFechamento(id) {
+  const f = C.CONTAS.fechamentos[id];
+  if (!f || !confirm(`Desfazer o fechamento de ${U.fmtData(new Date(f.fechadaEm))} (${brl(f.total)})? Os ${f.qtd} pedido(s) voltam para a conta em aberto e saem do balanço daquele dia.`)) return;
+  try {
+    const b = writeBatch(db);
+    (f.pedidos || []).forEach((pid) => b.update(doc(db, 'pedidos', pid), { contaFechamento: deleteField() }));
+    await b.commit();
+    await C.apagarFechamento(id);
+    U.toast('Fechamento desfeito');
+  } catch (e) { ctx.tratarErro(e); U.toast('Não foi possível desfazer.', 'erro-t'); }
+}
