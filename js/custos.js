@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=37';
-import * as U from './utils.js?v=37';
-import * as N from './notas.js?v=37';
-import * as C from './contas.js?v=37';
+} from './firebase-config.js?v=38';
+import * as U from './utils.js?v=38';
+import * as N from './notas.js?v=38';
+import * as C from './contas.js?v=38';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -1117,14 +1117,14 @@ function renderBalanco() {
   const ps = todos.filter((x) => !C.foraDoDia(x));
   const naConta = todos.filter((x) => C.foraDoDia(x) && !x.contaFechamento);   // ainda em aberto
   const fechs = C.fechamentosNoDia(DIA.getTime(), DIA.getTime() + 86_400_000);
-  let venda = 0, custo = 0, taxas = 0, avisos = 0, naHora = 0;
+  let venda = 0, custo = 0, taxas = 0, cartao = 0, avisos = 0, naHora = 0;
   fechs.forEach((f) => { venda += f.vendaProdutos + f.acrescimo; custo += f.custo; taxas += f.entrega; });
   const calcs = ps.map((x) => {
     const c = BAL.salvos[x.id] || calcPedido(x);
     if (!BAL.salvos[x.id]) naHora++;
     // 💸 ajuste de valor feito no painel: a venda cai (ou sobe), o custo continua o mesmo
     const aj = U.descontoAjuste(x);
-    venda += c.venda - aj; custo += c.custo; taxas += x.taxaEntrega || 0;
+    venda += c.venda - aj; custo += c.custo; taxas += x.taxaEntrega || 0; cartao += U.taxaCartaoDe(x);
     avisos += c.linhas.filter((l) => l.aviso).length;
     return c;
   });
@@ -1137,6 +1137,7 @@ function renderBalanco() {
       ${linhaRes('💵 Dinheiro do <b>custo</b><small>separar para repor ingredientes e bebidas</small>', brl(custo))}
       ${destaque('💰 Dinheiro do <b>lucro</b>', brl(venda - custo))}
       ${taxas ? linhaRes('Taxas de entrega (à parte, fora do lucro)', brl(taxas), 'cu-sep') : ''}
+      ${cartao ? linhaRes('💳 Taxas do cartão (à parte, fora do lucro)', brl(cartao), taxas ? '' : 'cu-sep') : ''}
     </div>
     ${avisos ? `<div class="cu-aviso">⚠️ ${avisos} item(ns) estão sem ficha preenchida, então o custo está incompleto (o lucro aparece maior do que é). Preencha nas Fichas e depois toque em “Recalcular”.</div>` : ''}
     ${naHora ? `<div class="cu-aviso cu-info">ℹ️ ${naHora} pedido(s) deste dia ainda não têm o custo gravado e estão sendo calculados com as fichas de agora. Toque em “Recalcular” para gravar.</div>` : ''}
@@ -1162,7 +1163,8 @@ function renderBalanco() {
       <div class="tot"><b>Total do pedido</b>
         ${linhaRes('Custo', brl(c.custo))}${linhaRes('Venda', brl(c.venda - aj(x)))}
         ${linhaRes('<b>Lucro</b>', `<span class="${c.venda - aj(x) - c.custo < 0 ? 'neg' : 'okc'}" style="font-size:1.15rem">${brl(c.venda - aj(x) - c.custo)}</span>`)}
-        ${x.taxaEntrega ? `${linhaRes('Taxa de entrega (fora do lucro)', brl(x.taxaEntrega))}${linhaRes('Cliente pagou no total', brl(U.valorRecebido(x)))}` : ''}
+        ${x.taxaEntrega ? linhaRes('Taxa de entrega (fora do lucro)', brl(x.taxaEntrega)) : ''}${U.taxaCartaoDe(x) ? linhaRes('💳 Taxa do cartão (fora do lucro)', brl(U.taxaCartaoDe(x))) : ''}
+        ${x.taxaEntrega || U.taxaCartaoDe(x) ? linhaRes('Cliente pagou no total', brl(U.valorRecebido(x))) : ''}
       </div></div>`;
   });
   el.innerHTML = `${h}<p style="text-align:right"><button type="button" class="btn btn-sec btn-peq" data-cu="recalcDia">🔄 Recalcular este dia com os preços atuais</button></p>`;

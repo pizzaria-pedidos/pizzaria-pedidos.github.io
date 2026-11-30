@@ -107,6 +107,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **Correções de 29/11/2026:** (1) em Clientes, "Último pedido" conta **dias do calendário** de Salvador: pedido de ontem às 23h aparece "(ontem)", e não "(hoje)"; anteontem aparece "(2d)". (2) Com o 👁️ ligado, o **Total** de pedidos de entrega às vezes voltava a aparecer ao recarregar ou trocar de aba; agora nenhum valor escapa. Versão dos arquivos `?v=35`.
 - **Novidade de 29/11/2026: 📒 Cliente de conta** (compra no mês e paga depois). Pedidos aparecem normais para fazer, mas ficam fora do faturamento e do balanço até a conta fechar. Área 🔒 → 🤝 Contas com total, acréscimo %, custo, lucro, extrato e fechamento. Versão dos arquivos `?v=36`. **Para revisar com o Eduardo.**
 - **Novidades de 30/11/2026:** **✏️ Editar pedido** (borda esquecida, item a mais ou a menos, observação), **📱 Corrigir número do cliente** (final digitado errado) e **grifos** no card: borda em vermelho claro e observação em azul claro. Versão dos arquivos `?v=37`.
+- **Novidade de 30/11/2026 (2): 💳 Taxa do cartão.** Em Ajustes → Entrega e pagamento, campo **💳 Taxa do cartão (R$)**. Quando o cliente escolhe Cartão, o carrinho mostra “Obs.: pagamentos no cartão têm taxa de R$ 1,00.” e soma a taxa no total; vai também na mensagem do WhatsApp. Versão dos arquivos `?v=38`.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -230,6 +231,11 @@ Dica: salve o link como **mensagem rápida** no WhatsApp Business (ex.: `/cardap
   3. **Ver a conta:** 🔒 → **🤝 Contas** → **Abrir** no cliente. Mostra cada pedido (data, código, o que pediu, valor), o **subtotal**, o **acréscimo** (%), o **total a cobrar**, o **custo** e o **lucro** (produtos + acréscimo − custo; taxas de entrega à parte).
   4. **📄 Mandar extrato no WhatsApp** abre o WhatsApp do cliente com o extrato pronto (pedidos, acréscimo, total e a sua chave Pix). **📋 Copiar extrato** copia o mesmo texto.
   5. **✅ Fechar conta:** guarda o fechamento. O total, o custo e o lucro **entram no Balanço do dia do fechamento**, e a conta em aberto zera. Em **Contas fechadas** dá para mandar o extrato de novo, **✅ Marcar como pago** e, se fechou por engano, **Desfazer fechamento**.
+- **💳 Taxa do cartão:**
+  1. Em **Ajustes → Entrega e pagamento**, preencha **💳 Taxa do cartão (R$)** (ex.: `1,00`) e toque em **Salvar**. Para não cobrar, deixe vazio.
+  2. No site, quando o cliente escolhe **Cartão**, aparece embaixo: **“Obs.: pagamentos no cartão têm taxa de R$ 1,00.”** e no resumo a linha **Taxa do cartão**, já somada ao **Total** (ex.: pizza 30 + guaraná 10 = 40 → no cartão, 41).
+  3. A mensagem do WhatsApp leva “Taxa do cartão: R$ 1,00” e o total com a taxa.
+  4. No painel, o pedido mostra “💳 Cartão (taxa do cartão R$ 1,00)” e o Total com a taxa. No **Balanço**, a taxa aparece à parte (fora do lucro), como a taxa de entrega.
 - **✏️ Editar pedido (ex.: o cliente esqueceu a borda, mas pagou por ela):**
   1. No card do pedido, toque em **⋯ Mais opções → ✏️ Editar pedido**.
   2. Mude o que precisar: **Borda**, **Adicionais** (− / +), **Quantidade**, **Observação**, **Tirar item** ou **➕ Acrescentar item** (bebida etc.).
@@ -400,5 +406,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=37` → `?v=38` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=38` → `?v=39` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

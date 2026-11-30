@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=37">
+  <link rel="stylesheet" href="css/style.css?v=38">
 </head>
 <body class="pg-admin">
   <div id="aviso-config" class="aviso-config" hidden>⚠️ Firebase ainda não configurado. Edite <b>js/firebase-config.js</b> (veja o README).</div>
@@ -160,6 +160,8 @@
               <label class="campo"><span>Nome de quem recebe o Pix</span><input name="pixNome" maxlength="80" placeholder="Ex.: Eduardo Magalhães"></label>
               <label class="campo"><span>Banco / instituição</span><input name="pixBanco" maxlength="60" placeholder="Ex.: Nubank"></label>
             </div>
+            <label class="campo"><span>💳 Taxa do cartão (R$)</span><input name="taxaCartao" inputmode="decimal" maxlength="10" placeholder="Ex.: 1,00 — deixe 0 para não cobrar"></label>
+            <small class="cu-dica" style="display:block;margin:-6px 0 14px">Somada ao total quando o cliente escolhe <b>Cartão</b>. Ele vê no carrinho: “Obs.: pagamentos no cartão têm taxa de R$ 1,00.”</small>
           </div>
 
           <div class="cartao">
@@ -235,6 +237,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/admin.js?v=37"></script>
+  <script type="module" src="js/admin.js?v=38"></script>
 </body>
 </html>

@@ -4,14 +4,14 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=37';
+} from './firebase-config.js?v=38';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=37';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=37';
-import * as C from './contas.js?v=37';
+import * as U from './utils.js?v=38';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=38';
+import * as C from './contas.js?v=38';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -347,7 +347,7 @@ function enderecoTexto(p) {
 }
 function pagamentoTexto(p) {
   if (p.pagamento === 'dinheiro') return `💵 Dinheiro${p.troco ? ` (troco p/ ${fmtBRL(p.troco)})` : ' (sem troco)'}`;
-  return `${p.pagamento === 'pix' ? '⚡' : '💳'} ${U.PAGAMENTOS[p.pagamento] || p.pagamento}`;
+  return `${p.pagamento === 'pix' ? '⚡' : '💳'} ${U.PAGAMENTOS[p.pagamento] || p.pagamento}${U.taxaCartaoDe(p) ? ` (taxa do cartão ${fmtBRL(U.taxaCartaoDe(p))})` : ''}`;
 }
 
 const apelidoDe = (tel) => (S.clientes.find((c) => c.id === tel)?.apelido || '').trim();
@@ -459,7 +459,7 @@ function pedidoHTML(p, comAcoes = true) {
     ${itensHTML(p.itens || [])}
     ${p.editado ? `<div class="pc-editado">✏️ Pedido editado no painel · total antes ${fmtBRL(p.editado.totalAntes)}</div>` : ''}
     <div class="pc-bloco">${esc(pagamentoTexto(p))}</div>
-    <div class="pc-total${p.ajuste ? ' riscado' : ''}"><span>Total${p.taxaEntrega ? ` <small style="font-weight:600">(entrega ${fmtBRL(p.taxaEntrega)})</small>` : ''}</span><span>${fmtBRL(p.total)}</span></div>
+    <div class="pc-total${p.ajuste ? ' riscado' : ''}"><span>Total${p.taxaEntrega || U.taxaCartaoDe(p) ? ` <small style="font-weight:600">(${[p.taxaEntrega ? `entrega ${fmtBRL(p.taxaEntrega)}` : '', U.taxaCartaoDe(p) ? `cartão ${fmtBRL(U.taxaCartaoDe(p))}` : ''].filter(Boolean).join(' · ')})</small>` : ''}</span><span>${fmtBRL(p.total)}</span></div>
     ${p.ajuste ? `<div class="pc-ajuste"><span>💸 Recebido</span><span>${fmtBRL(U.valorRecebido(p))}</span></div>
     <small class="pc-ajuste-det">${U.descontoAjuste(p) >= 0 ? 'Desconto de' : 'Recebeu a mais'} ${fmtBRL(Math.abs(U.descontoAjuste(p)))}${p.ajuste.motivo ? ` · ${esc(p.ajuste.motivo)}` : ''}</small>` : ''}
     ${comAcoes ? `<div class="pc-acoes">${principal}</div>
@@ -724,10 +724,10 @@ function abrirEditar(id) {
         <label class="campo"><span>Observação</span><input class="input" data-ed="obs" data-i="${i}" maxlength="140" value="${esc(it.obs || '')}" placeholder="Ex.: sem cebola"></label>
       </div>`;
     }).join('') || '<p class="vazio">Nenhum item. Acrescente um item ou cancele o pedido em "Mudar status".</p>';
-    const novoTotal = U.round2(sub() + (p.taxaEntrega || 0));
+    const novoTotal = U.round2(sub() + (p.taxaEntrega || 0) + U.taxaCartaoDe(p));
     const d = U.round2(novoTotal - p.total);
     $('#ed-total').innerHTML = `<div class="cu-item"><span>Total antes</span><b>${fmtBRL(p.total)}</b></div>
-      <div class="cu-item"><span>Total novo${p.taxaEntrega ? ` <small>(com entrega ${fmtBRL(p.taxaEntrega)})</small>` : ''}</span><b>${fmtBRL(novoTotal)}</b></div>
+      <div class="cu-item"><span>Total novo${p.taxaEntrega || U.taxaCartaoDe(p) ? ` <small>(com ${[p.taxaEntrega ? `entrega ${fmtBRL(p.taxaEntrega)}` : '', U.taxaCartaoDe(p) ? `cartão ${fmtBRL(U.taxaCartaoDe(p))}` : ''].filter(Boolean).join(' e ')})</small>` : ''}</span><b>${fmtBRL(novoTotal)}</b></div>
       ${d ? `<p class="cu-dica" style="margin-top:4px">${d > 0 ? `+ ${fmtBRL(d)} a mais` : `− ${fmtBRL(-d)} a menos`}</p>` : ''}`;
   };
   desenhar();
@@ -772,7 +772,7 @@ function abrirEditar(id) {
     if (!ED.length) { $('#ed-erro').textContent = 'O pedido ficou sem itens. Para desistir do pedido, use "Mudar status → Cancelado".'; return; }
     const itens = ED.map(({ base, ...it }) => ({ ...it, obs: (it.obs || '').trim() }));
     const subtotal = sub();
-    const total = U.round2(subtotal + (p.taxaEntrega || 0));
+    const total = U.round2(subtotal + (p.taxaEntrega || 0) + U.taxaCartaoDe(p));   // a taxa do cartão continua
     if (JSON.stringify(itens) === JSON.stringify(p.itens)) { fecharModal(); return; }
     e.target.disabled = true;
     e.target.textContent = 'Salvando…';
@@ -1684,6 +1684,7 @@ function preencherConfig() {
   f.elements.chavePix.value = l.chavePix;
   f.elements.pixNome.value = l.pixNome || '';
   f.elements.pixBanco.value = l.pixBanco || '';
+  f.elements.taxaCartao.value = l.taxaCartao ? String(l.taxaCartao.toFixed(2)).replace('.', ',') : '';
   f.elements.msgProntoEntrega.value = l.msgProntoEntrega || U.MSG_PRONTO_PADRAO.entrega;
   f.elements.msgProntoRetirada.value = l.msgProntoRetirada || U.MSG_PRONTO_PADRAO.retirada;
   f.elements.ocultarIndisponiveis.checked = !!l.ocultarIndisponiveis;
@@ -1801,6 +1802,7 @@ $('#form-config').addEventListener('submit', async (e) => {
     chavePix: f.elements.chavePix.value.trim(),
     pixNome: f.elements.pixNome.value.trim().slice(0, 80),
     pixBanco: f.elements.pixBanco.value.trim().slice(0, 60),
+    taxaCartao: Math.max(0, U.round2(U.parseMoney(f.elements.taxaCartao.value) || 0)),
     msgProntoEntrega: f.elements.msgProntoEntrega.value.trim().slice(0, 600),
     msgProntoRetirada: f.elements.msgProntoRetirada.value.trim().slice(0, 600),
     regraPrecoPizza: f.elements.regraPrecoPizza.value,

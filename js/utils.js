@@ -68,6 +68,7 @@ export const DEFAULT_LOJA = {
   chavePix: '',
   pixNome: '',    // nome de quem recebe o Pix (o cliente confere antes de pagar)
   pixBanco: '',   // banco / instituição
+  taxaCartao: 0,  // R$ a mais quando o cliente paga no cartão (0 = sem taxa)
   msgProntoEntrega: '',   // vazio = usa MSG_PRONTO_PADRAO.entrega
   msgProntoRetirada: '',  // vazio = usa MSG_PRONTO_PADRAO.retirada
   regraPrecoPizza: 'maior',
@@ -381,3 +382,15 @@ export function toast(msg, tipo = '') {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.className = 'toast'), 2800);
 }
+
+/**
+ * 💳 Taxa do cartão de um pedido. Não é um campo à parte (as regras do Firestore só
+ * aceitam os campos de sempre no pedido do cliente): fica embutida no total.
+ * total = subtotal + taxaEntrega + taxa do cartão.
+ */
+export function taxaCartaoDe(p) {
+  if (!p || p.pagamento !== 'cartao') return 0;
+  return Math.max(0, round2((p.total || 0) - (p.subtotal || 0) - (p.taxaEntrega || 0)));
+}
+/** Aviso curto mostrado ao cliente quando escolhe cartão */
+export const avisoTaxaCartao = (v) => `Obs.: pagamentos no cartão têm taxa de ${fmtBRL(v)}.`;

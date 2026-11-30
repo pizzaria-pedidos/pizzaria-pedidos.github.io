@@ -4,8 +4,8 @@
 import {
   app, db, configurado, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, limit,
   runTransaction, serverTimestamp,
-} from './firebase-config.js?v=37';
-import * as U from './utils.js?v=37';
+} from './firebase-config.js?v=38';
+import * as U from './utils.js?v=38';
 
 const { esc, fmtBRL } = U;
 // 🏪 Modo balcão: o dono, logado no painel, faz o pedido pelo cliente que está na porta (ou no telefone).
@@ -840,6 +840,8 @@ function taxa() {
   const b = bairroEscolhido();
   return b && !b.fora ? U.round2(b.taxa) : 0;
 }
+/** 💳 Taxa do cartão (definida pelo dono em Ajustes); só quando o cliente escolhe cartão */
+const taxaCartao = () => (S.checkout.pagamento === 'cartao' ? Math.max(0, U.round2(S.loja.taxaCartao || 0)) : 0);
 /** Mostra a lista de bairros (ou o campo de texto, se não houver bairros cadastrados) */
 function renderBairro() {
   const lista = U.bairrosLoja(S.loja);
@@ -960,16 +962,19 @@ function renderCarrinho() {
       { pix: '⚡', cartao: '💳', dinheiro: '💵' }[p]} ${U.PAGAMENTOS[p]}</label>`)
     .join('');
   $('#campo-troco').hidden = S.checkout.pagamento !== 'dinheiro';
+  $('#info-cartao').hidden = !taxaCartao();
+  $('#info-cartao').textContent = taxaCartao() ? U.avisoTaxaCartao(taxaCartao()) : '';
   $('#info-pix').hidden = S.checkout.pagamento !== 'pix';
   $('#info-pix').className = l.chavePix ? 'caixa-pix' : 'info-caixa';
   $('#info-pix').innerHTML = l.chavePix ? caixaPixHTML() : 'A chave Pix será enviada pelo WhatsApp.';
 
-  const sub = subtotal(), tx = taxa();
+  const sub = subtotal(), tx = taxa(), tc = taxaCartao();
   const faltaMin = l.pedidoMinimo && sub < l.pedidoMinimo ? l.pedidoMinimo - sub : 0;
   $('#resumo').innerHTML = `
     <div class="resumo-linha"><span>Subtotal</span><span>${fmtBRL(sub)}</span></div>
     ${entrega ? `<div class="resumo-linha"><span>Taxa de entrega</span><span>${bairroEscolhido()?.fora ? 'não entregamos' : U.bairrosLoja(l).length && !bairroEscolhido() ? 'escolha o bairro' : tx ? fmtBRL(tx) : 'Grátis'}</span></div>` : ''}
-    <div class="resumo-total"><span>Total</span><span>${fmtBRL(sub + tx)}</span></div>
+    ${tc ? `<div class="resumo-linha"><span>Taxa do cartão</span><span>${fmtBRL(tc)}</span></div>` : ''}
+    <div class="resumo-total"><span>Total</span><span>${fmtBRL(sub + tx + tc)}</span></div>
     ${U.tempoEspera(l, S.checkout.tipo) ? `<p class="resumo-tempo">⏱️ Tempo de espera estimado: <b>${esc(U.tempoEspera(l, S.checkout.tipo))}</b></p>` : ''}
     ${BALCAO && !U.statusLoja(l).aberta ? '<p class="alerta">⚠️ Loja fechada pelo horário. O pedido será registrado mesmo assim: você decide se atende.</p>' : ''}
     ${faltaMin ? `<p class="alerta">Pedido mínimo de ${fmtBRL(l.pedidoMinimo)}. Faltam ${fmtBRL(faltaMin)}.</p>` : ''}`;
@@ -1074,7 +1079,7 @@ function montarPedido() {
     troco: S.checkout.pagamento === 'dinheiro' && troco > 0 ? troco : null,
     subtotal: sub,
     taxaEntrega: tx,
-    total: U.round2(sub + tx),
+    total: U.round2(sub + tx + taxaCartao()),   // 💳 a taxa do cartão vai embutida no total (U.taxaCartaoDe)
     status: 'novo',
   };
 }
@@ -1163,6 +1168,7 @@ function montarMensagem(p, info) {
   }
   L.push('', `Subtotal: ${fmtBRL(p.subtotal)}`);
   if (p.tipo === 'entrega') L.push(`Taxa de entrega: ${p.taxaEntrega ? fmtBRL(p.taxaEntrega) : 'Grátis'}`);
+  if (U.taxaCartaoDe(p)) L.push(`Taxa do cartão: ${fmtBRL(U.taxaCartaoDe(p))}`);
   L.push(`*TOTAL: ${fmtBRL(p.total)}*`);
   const tempo = U.tempoEspera(S.loja, p.tipo);
   if (tempo) L.push('', `⏱️ *Tempo de espera estimado:* ${tempo}`);
