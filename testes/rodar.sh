@@ -1,6 +1,6 @@
 #!/bin/bash
 # Roda as baterias de teste, cada uma com o banco do emulador limpo.
-# Uso: bash testes/rodar.sh original custos v4-novas grupos apagar fotos tempo som pronto nota ovo bebida ajuste bairros balcao sincronia painel conta editar cartao
+# Uso: bash testes/rodar.sh original custos v4-novas grupos apagar fotos tempo som pronto nota ovo bebida ajuste bairros balcao sincronia painel conta editar cartao natal
 cd "$(dirname "$0")"
 RAIZ="$(cd .. && pwd)"
 (cd "$RAIZ" && python3 -m http.server 5500 --bind 127.0.0.1 > /dev/null 2>&1 &)
@@ -32,6 +32,7 @@ for t in "$@"; do
     conta)      arq=e2e-conta.mjs ;;
     editar)     arq=e2e-editar.mjs ;;
     cartao)     arq=e2e-cartao.mjs ;;
+    natal)      arq=e2e-natal.mjs ;;
     *) echo "bateria desconhecida: $t"; continue ;;
   esac
   REGRAS=novas timeout 300 node "$arq" > "out-$t.txt" 2>&1

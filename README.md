@@ -108,6 +108,8 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **Novidade de 29/11/2026: 📒 Cliente de conta** (compra no mês e paga depois). Pedidos aparecem normais para fazer, mas ficam fora do faturamento e do balanço até a conta fechar. Área 🔒 → 🤝 Contas com total, acréscimo %, custo, lucro, extrato e fechamento. Versão dos arquivos `?v=36`. **Para revisar com o Eduardo.**
 - **Novidades de 30/11/2026:** **✏️ Editar pedido** (borda esquecida, item a mais ou a menos, observação), **📱 Corrigir número do cliente** (final digitado errado) e **grifos** no card: borda em vermelho claro e observação em azul claro. Versão dos arquivos `?v=37`.
 - **Novidade de 30/11/2026 (2): 💳 Taxa do cartão.** Em Ajustes → Entrega e pagamento, campo **💳 Taxa do cartão (R$)**. Quando o cliente escolhe Cartão, o carrinho mostra “Obs.: pagamentos no cartão têm taxa de R$ 1,00.” e soma a taxa no total; vai também na mensagem do WhatsApp. Versão dos arquivos `?v=38`.
+- **🎄 Tema de Natal (30/11/2026, branch `tema-natal`, aguardando aprovação do Eduardo):** só visual, na página do cliente. Neve, pisca-pisca, gorro no logo, banner vermelho "Feliz Natal! 🎄", "Destaques de Natal", faixa "Especial de Natal", botões listrados e bordas douradas. Fotos e logo continuam os originais. Versão dos arquivos `?v=39`.
+  - **Como desligar depois do Natal:** no `index.html`, apague as **2 linhas marcadas com 🎄** (a do `css/natal.css` e a do `js/natal.js`). Pode deixar os 2 arquivos guardados para o ano que vem.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -406,5 +408,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=38` → `?v=39` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=39` → `?v=40` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

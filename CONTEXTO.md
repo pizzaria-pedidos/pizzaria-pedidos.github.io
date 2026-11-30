@@ -56,7 +56,7 @@ CONTEXTO.md       este arquivo
 testes/           testes automáticos (emulador Firebase + Playwright). Veja testes/LEIA-ME.md
 ```
 
-⚠️ **Versão dos arquivos: hoje é `?v=38`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=39`) **em todos os lugares**. Depois rode `python3 testes/versao.py 39` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
+⚠️ **Versão dos arquivos: hoje é `?v=39`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=40`) **em todos os lugares**. Depois rode `python3 testes/versao.py 40` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
 
 ## 4. Dados no Firestore
 
@@ -135,6 +135,8 @@ testes/           testes automáticos (emulador Firebase + Playwright). Veja tes
 - **Lucro**, com **alerta de lucro mínimo**, e **Gramas** (inteira, ½ e ⅓).
 - **✏️ Quantidade diferente na metade e no terço** (26/11/2026): em Fichas → Sabores, botão em cada ingrediente que abre os campos "Na metade (½)" e "No terço (⅓)" (ex.: Portuguesa 3 / 2 / 1 ovos). Substituiu a caixinha "🥚 Quantidade fixa" (v20), que o Eduardo **não quis**: na prática a Portuguesa inteira precisa de mais de 1 ovo. **Não usar caixinhas de marcar** nas fichas. Funções em `js/custos.js`: `qtdFrac`, `recheioT(id, t, n)`, `baseT`, `bordaT`, `pizzaT`.
 
+**🎄 Tema de Natal (30/11/2026):** `css/natal.css` + `js/natal.js`, ligados por **2 linhas** no `<head>` do `index.html` (marcadas com 🎄). O `natal.js` (script comum, sem `defer`, no `<head>`) põe a classe `natal` no `<html>` antes de a página aparecer; todo o CSS é `.natal …`. Só visual: nenhum ID, `name`, lógica ou mensagem do WhatsApp muda. Regras do Eduardo: **fotos e logo 100% originais** (o gorro é um `::before` do `.logo-img`, que sobrevive ao `innerHTML` do logo; o `img` ganha `border-radius: 50%` porque o `overflow` do círculo vira `visible`); "Seu pedido 🎅" e o 🎄/🎁 dos botões são `::after`/`::before` (o texto do `cliente.js` não muda); faixa do 1º destaque e "Destaques de Natal" reaplicados por `MutationObserver` no `#carrossel`. Neve num `<canvas>` fixo atrás de `#app`/`#tela-boasvindas` (azul-acinzentada no tema claro, branca no escuro); neve e pisca-pisca com `pointer-events: none` e desligados em `prefers-reduced-motion`. Fonte Lora via `@import` no `natal.css`. Feito na branch `tema-natal`; só vai para a `main` com a aprovação do Eduardo. Bateria de testes `natal`.
+
 ## 7. Decisões já tomadas (não refazer sem o Eduardo pedir)
 
 - **Identidade do cliente = número do WhatsApp que envia a mensagem.** Não usar Google login, senha nem SMS por enquanto. Na fidelidade (futura), os pontos contam **só pelos pedidos concluídos pelo dono**, e o prêmio é liberado pelo dono. Não usar `totalPedidos`/`totalGasto` do cliente para prêmio, porque o próprio site do cliente escreve esses valores.
@@ -187,4 +189,4 @@ Veja `testes/LEIA-ME.md`. Resumo:
 - o site é servido localmente;
 - o Playwright faz o papel do cliente e do admin.
 
-São 20 baterias e ~490 verificações. Todas passavam na versão `?v=38`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
+São 21 baterias e ~520 verificações. Todas passavam na versão `?v=39`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
