@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=36';
-import * as U from './utils.js?v=36';
-import * as N from './notas.js?v=36';
-import * as C from './contas.js?v=36';
+} from './firebase-config.js?v=37';
+import * as U from './utils.js?v=37';
+import * as N from './notas.js?v=37';
+import * as C from './contas.js?v=37';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);

@@ -4,14 +4,14 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=36';
+} from './firebase-config.js?v=37';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=36';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=36';
-import * as C from './contas.js?v=36';
+import * as U from './utils.js?v=37';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=37';
+import * as C from './contas.js?v=37';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -124,7 +124,8 @@ function iniciarPainel(user) {
   });
 
   S.unsubs.push(onSnapshot(collection(db, 'clientes'), (snap) => {
-    S.clientes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // os cadastros com trocadoPara são só o aviso de "número corrigido" (ver abrirCorrigirTel)
+    S.clientes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => !c.trocadoPara);
     if (S.view === 'clientes') renderClientes();
     if (S.view === 'pedidos') renderPedidos();
   }, tratarErro));
@@ -330,13 +331,13 @@ $('#f-status').addEventListener('change', () => renderPedidos());
 
 function itensHTML(itens) {
   return `<ul class="pc-itens">${itens.map((it) => {
+    // grifos para achar rápido: sabores em amarelo, borda em vermelho, observação em azul
     const det = [];
-    if (it.borda) det.push(`Borda: ${it.borda.nome}`);
-    if (it.adicionais?.length) det.push(`Adicionais: ${it.adicionais.map((a) => `${a.qtd}x ${a.nome}`).join(', ')}`);
-    if (it.obs) det.push(`⚠️ Obs: ${it.obs}`);
-    // sabores grifados em amarelo, para achar rápido
-    const sab = it.sabores?.length ? `<span class="det">Sabores: ${it.sabores.map((s) => `<mark class="sabor">${esc(s.nome)}</mark>`).join(' ')}</span>` : '';
-    return `<li><b>${it.qtd}x ${esc(it.nome)}</b> — ${fmtBRL(it.total)}${sab}${det.map((x) => `<span class="det">${esc(x)}</span>`).join('')}</li>`;
+    if (it.sabores?.length) det.push(`<span class="det">Sabores: ${it.sabores.map((s) => `<mark class="sabor">${esc(s.nome)}</mark>`).join(' ')}</span>`);
+    if (it.borda) det.push(`<span class="det">Borda: <mark class="borda">${esc(it.borda.nome)}</mark></span>`);
+    if (it.adicionais?.length) det.push(`<span class="det">${esc(`Adicionais: ${it.adicionais.map((a) => `${a.qtd}x ${a.nome}`).join(', ')}`)}</span>`);
+    if (it.obs) det.push(`<span class="det"><mark class="obs">⚠️ Obs: ${esc(it.obs)}</mark></span>`);
+    return `<li><b>${it.qtd}x ${esc(it.nome)}</b> — ${fmtBRL(it.total)}${det.join('')}</li>`;
   }).join('')}</ul>`;
 }
 function enderecoTexto(p) {
@@ -456,6 +457,7 @@ function pedidoHTML(p, comAcoes = true) {
     ${comAcoes && p.clienteTel ? historicoClienteHTML(p.clienteTel, p.id) : ''}
     <div class="pc-bloco">${esc(enderecoTexto(p))}</div>
     ${itensHTML(p.itens || [])}
+    ${p.editado ? `<div class="pc-editado">✏️ Pedido editado no painel · total antes ${fmtBRL(p.editado.totalAntes)}</div>` : ''}
     <div class="pc-bloco">${esc(pagamentoTexto(p))}</div>
     <div class="pc-total${p.ajuste ? ' riscado' : ''}"><span>Total${p.taxaEntrega ? ` <small style="font-weight:600">(entrega ${fmtBRL(p.taxaEntrega)})</small>` : ''}</span><span>${fmtBRL(p.total)}</span></div>
     ${p.ajuste ? `<div class="pc-ajuste"><span>💸 Recebido</span><span>${fmtBRL(U.valorRecebido(p))}</span></div>
@@ -463,8 +465,10 @@ function pedidoHTML(p, comAcoes = true) {
     ${comAcoes ? `<div class="pc-acoes">${principal}</div>
     <details class="pc-mais"><summary>⋯ Mais opções</summary>
       <label class="campo"><span>Mudar status / cancelar</span><select data-status="${esc(p.id)}" aria-label="Mudar status">${opcoes}</select></label>
+      ${p.contaFechamento ? '' : `<button type="button" class="btn btn-sec btn-peq" data-editar="${esc(p.id)}">✏️ Editar pedido (borda, itens, obs.)</button>`}
       <button type="button" class="btn btn-sec btn-peq" data-ajustar="${esc(p.id)}">💸 ${p.ajuste ? 'Mudar o ajuste de valor' : 'Ajustar valor'}</button>
-      ${p.clienteTel ? `<a class="link" href="${esc(linkZap(p.clienteTel))}" ${alvoZap()}>Conversar no WhatsApp (sem mensagem)</a>` : ''}
+      ${p.clienteTel ? `<a class="link" href="${esc(linkZap(p.clienteTel))}" ${alvoZap()}>Conversar no WhatsApp (sem mensagem)</a>
+      <button type="button" class="link" data-corrigir-tel="${esc(p.clienteTel)}">📱 Corrigir o número do cliente</button>` : ''}
       ${p.clienteTel && !p.contaFechamento ? `<button type="button" class="link" data-conta="${esc(p.id)}">${p.naConta ? '📒 Tirar da conta (entra no balanço do dia)' : '📒 Lançar na conta (sai do balanço do dia)'}</button>` : ''}
       <button type="button" class="link link-perigo" data-excluir="${esc(p.id)}">🗑️ Excluir pedido</button>
     </details>` : ''}
@@ -567,6 +571,10 @@ $('#lista-pedidos-admin').addEventListener('click', (e) => {
   // o link já abre o WhatsApp com a mensagem; aqui só marca como avisado/concluído
   const inf = e.target.closest('[data-informar]');
   if (inf) { mudarStatus(inf.dataset.informar, 'concluido', { informadoEm: serverTimestamp() }); return; }
+  const ed = e.target.closest('[data-editar]');
+  if (ed) { abrirEditar(ed.dataset.editar); return; }
+  const tf = e.target.closest('[data-corrigir-tel]');
+  if (tf) { abrirCorrigirTel(tf.dataset.corrigirTel); return; }
   const aj = e.target.closest('[data-ajustar]');
   if (aj) { abrirAjuste(aj.dataset.ajustar); return; }
   const ex = e.target.closest('[data-excluir]');
@@ -666,6 +674,130 @@ function abrirAjuste(id) {
     } catch (err) { tratarErro(err); U.toast('Erro ao tirar o ajuste.', 'erro-t'); }
   });
   setTimeout(() => f.elements.recebido.focus(), 50);
+}
+
+// ---------- ✏️ Editar pedido (cliente esqueceu a borda, trocou a bebida…) ----------
+// Mexe nos itens do próprio pedido: borda, adicionais, quantidade, observação, tirar ou
+// acrescentar item. O preço da pizza que o cliente pagou fica o mesmo; só soma/tira a
+// diferença da borda e dos adicionais. O total, o histórico do cliente e o custo
+// (recalculado no Balanço) acompanham. Fica marcado "✏️ Editado" com o total de antes.
+const precoBaseItem = (it) => U.round2((it.precoUnit || 0) - (it.borda?.preco || 0) - (it.adicionais || []).reduce((t, a) => t + (a.preco || 0) * (a.qtd || 0), 0));
+function recalcItem(it) {
+  it.precoUnit = U.round2(it.base + (it.borda?.preco || 0) + (it.adicionais || []).reduce((t, a) => t + (a.preco || 0) * (a.qtd || 0), 0));
+  it.total = U.round2(it.precoUnit * it.qtd);
+}
+function abrirEditar(id) {
+  const p = S.pedidos.find((x) => x.id === id);
+  if (!p) return;
+  if (p.contaFechamento) { U.toast('Este pedido está numa conta já fechada. Desfaça o fechamento em 🔒 → 🤝 Contas para editar.', 'erro-t'); return; }
+  const ED = (p.itens || []).map((it) => ({ ...it, borda: it.borda ? { ...it.borda } : null, adicionais: (it.adicionais || []).map((a) => ({ ...a })), base: precoBaseItem(it) }));
+  const simples = S.produtos.filter((x) => x.tipo !== 'pizza' && x.preco > 0).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  abrirModal(`✏️ Editar pedido ${U.codigoPedido(p.id)}`, `
+    <p class="cu-dica" style="margin-bottom:12px">Use quando o cliente esqueceu algo (ex.: a borda) e já pagou por ele. O preço da pizza continua o mesmo; o total muda só com o que você mexer.</p>
+    <div id="ed-itens"></div>
+    ${simples.length ? `<div class="ed-add"><select class="input" id="ed-novo" aria-label="Acrescentar item"><option value="">➕ Acrescentar item (bebida, etc.)…</option>
+      ${simples.map((x) => `<option value="${esc(x.id)}">${esc(x.nome)} — ${fmtBRL(x.preco)}</option>`).join('')}</select></div>` : ''}
+    <div class="ed-total" id="ed-total"></div>
+    ${p.ajuste ? `<p class="cu-dica">💸 Este pedido tem ajuste de valor (recebido ${fmtBRL(U.valorRecebido(p))}). O ajuste continua; se o valor recebido mudou, corrija depois em "💸 Mudar o ajuste".</p>` : ''}
+    <p class="erro" id="ed-erro" role="alert"></p>`,
+  `<button type="button" class="btn btn-sec" data-fechar>Cancelar</button>
+   <button type="button" class="btn btn-primario" id="ed-ok">Salvar alterações</button>`);
+  const sub = () => U.round2(ED.reduce((t, it) => t + it.total, 0));
+  const desenhar = () => {
+    $('#ed-itens').innerHTML = ED.map((it, i) => {
+      const prod = S.produtos.find((x) => x.id === it.produtoId);
+      const pizza = it.tipo === 'pizza';
+      const bordas = S.bordas.filter((b) => (b.disponivel !== false || b.id === it.borda?.id) && !(!b.preco && /sem borda/i.test(b.nome)));
+      const adics = S.adicionais.filter((a) => a.disponivel !== false || it.adicionais.some((x) => x.id === a.id));
+      return `<div class="ed-item" data-i="${i}">
+        <div class="ed-topo"><b>${esc(it.nome)}</b><span>${fmtBRL(it.total)}</span></div>
+        ${it.sabores?.length ? `<div class="det">Sabores: ${it.sabores.map((s2) => `<mark class="sabor">${esc(s2.nome)}</mark>`).join(' ')}</div>` : ''}
+        <div class="ed-linha"><span>Quantidade</span>
+          <span class="ed-qtd"><button type="button" class="btn-icone" data-ed="menos" data-i="${i}" aria-label="Menos">−</button><b>${it.qtd}</b><button type="button" class="btn-icone" data-ed="mais" data-i="${i}" aria-label="Mais">+</button></span>
+          <button type="button" class="link link-perigo" data-ed="tirar" data-i="${i}">Tirar item</button></div>
+        ${pizza && prod?.usaBordas !== false && bordas.length ? `<label class="campo"><span>Borda</span><select class="input" data-ed="borda" data-i="${i}">
+          <option value="">Sem borda</option>${bordas.map((b) => `<option value="${esc(b.id)}" ${b.id === it.borda?.id ? 'selected' : ''}>${esc(b.nome)} (+${fmtBRL(b.id === it.borda?.id ? it.borda.preco : b.preco)})</option>`).join('')}</select></label>` : ''}
+        ${pizza && prod?.usaAdicionais !== false && adics.length ? `<div class="campo"><span>Adicionais</span>${adics.map((a) => {
+          const q = it.adicionais.find((x) => x.id === a.id)?.qtd || 0;
+          return `<div class="ed-linha ed-adic"><span>${esc(a.nome)} <small>(+${fmtBRL(a.preco)})</small></span><span class="ed-qtd"><button type="button" class="btn-icone" data-ed="adMenos" data-i="${i}" data-a="${esc(a.id)}" aria-label="Menos ${esc(a.nome)}">−</button><b>${q}</b><button type="button" class="btn-icone" data-ed="adMais" data-i="${i}" data-a="${esc(a.id)}" aria-label="Mais ${esc(a.nome)}">+</button></span></div>`;
+        }).join('')}</div>` : ''}
+        <label class="campo"><span>Observação</span><input class="input" data-ed="obs" data-i="${i}" maxlength="140" value="${esc(it.obs || '')}" placeholder="Ex.: sem cebola"></label>
+      </div>`;
+    }).join('') || '<p class="vazio">Nenhum item. Acrescente um item ou cancele o pedido em "Mudar status".</p>';
+    const novoTotal = U.round2(sub() + (p.taxaEntrega || 0));
+    const d = U.round2(novoTotal - p.total);
+    $('#ed-total').innerHTML = `<div class="cu-item"><span>Total antes</span><b>${fmtBRL(p.total)}</b></div>
+      <div class="cu-item"><span>Total novo${p.taxaEntrega ? ` <small>(com entrega ${fmtBRL(p.taxaEntrega)})</small>` : ''}</span><b>${fmtBRL(novoTotal)}</b></div>
+      ${d ? `<p class="cu-dica" style="margin-top:4px">${d > 0 ? `+ ${fmtBRL(d)} a mais` : `− ${fmtBRL(-d)} a menos`}</p>` : ''}`;
+  };
+  desenhar();
+  const mexer = (e) => {
+    const el = e.target.closest('[data-ed]');
+    if (!el || !$('#ed-itens')) return;
+    const it = ED[Number(el.dataset.i)];
+    const acao = el.dataset.ed;
+    if (acao === 'obs') { if (e.type === 'input') it.obs = el.value.slice(0, 140); return; }
+    if (e.type === 'input') return;
+    if (acao === 'borda') {
+      if (e.type !== 'change') return;
+      const b = S.bordas.find((x) => x.id === el.value);
+      it.borda = b ? (b.id === it.borda?.id ? it.borda : { id: b.id, nome: b.nome, preco: U.round2(b.preco || 0) }) : null;
+    } else if (e.type !== 'click') return;
+    else if (acao === 'mais') it.qtd++;
+    else if (acao === 'menos') it.qtd = Math.max(1, it.qtd - 1);
+    else if (acao === 'tirar') ED.splice(Number(el.dataset.i), 1);
+    else if (acao === 'adMais' || acao === 'adMenos') {
+      const a = S.adicionais.find((x) => x.id === el.dataset.a);
+      let x = it.adicionais.find((y) => y.id === el.dataset.a);
+      if (acao === 'adMais') { if (!x && a) { x = { id: a.id, nome: a.nome, preco: U.round2(a.preco || 0), qtd: 0 }; it.adicionais.push(x); } if (x) x.qtd++; }
+      else if (x) { x.qtd--; if (x.qtd <= 0) it.adicionais = it.adicionais.filter((y) => y !== x); }
+    }
+    if (ED.includes(it)) recalcItem(it);
+    desenhar();
+  };
+  ['click', 'change', 'input'].forEach((t) => $('#ed-itens').addEventListener(t, mexer));
+  $('#ed-novo')?.addEventListener('change', (e) => {
+    const x = S.produtos.find((y) => y.id === e.target.value);
+    e.target.value = '';
+    if (!x) return;
+    const ja = ED.find((it) => it.produtoId === x.id && it.tipo !== 'pizza');
+    if (ja) { ja.qtd++; recalcItem(ja); } else {
+      const it = { produtoId: x.id, nome: x.nome, tipo: 'simples', tamanho: '', sabores: [], borda: null, adicionais: [], obs: '', qtd: 1, base: U.round2(x.preco) };
+      recalcItem(it);
+      ED.push(it);
+    }
+    desenhar();
+  });
+  $('#ed-ok').addEventListener('click', async (e) => {
+    if (!ED.length) { $('#ed-erro').textContent = 'O pedido ficou sem itens. Para desistir do pedido, use "Mudar status → Cancelado".'; return; }
+    const itens = ED.map(({ base, ...it }) => ({ ...it, obs: (it.obs || '').trim() }));
+    const subtotal = sub();
+    const total = U.round2(subtotal + (p.taxaEntrega || 0));
+    if (JSON.stringify(itens) === JSON.stringify(p.itens)) { fecharModal(); return; }
+    e.target.disabled = true;
+    e.target.textContent = 'Salvando…';
+    const b = writeBatch(db);
+    b.update(doc(db, 'pedidos', p.id), {
+      itens, subtotal, total,
+      editado: { em: serverTimestamp(), totalAntes: p.editado?.totalAntes ?? p.total, vezes: (p.editado?.vezes || 0) + 1 },
+    });
+    // o custo gravado era do pedido antigo: apaga para o Balanço calcular de novo
+    b.delete(doc(db, 'custosPedidos', p.id));
+    const dif = U.round2(total - p.total);
+    if (dif && p.status !== 'cancelado' && p.clienteTel && S.clientes.some((c) => c.id === p.clienteTel)) {
+      b.update(doc(db, 'clientes', p.clienteTel), { totalGasto: increment(dif) });
+    }
+    try {
+      await b.commit();
+      fecharModal();
+      U.toast(`Pedido ${U.codigoPedido(p.id)} editado ✓ · total ${fmtBRL(total)}`);
+    } catch (err) {
+      tratarErro(err);
+      $('#ed-erro').textContent = 'Não foi possível salvar. Confira a internet e tente de novo.';
+      e.target.disabled = false;
+      e.target.textContent = 'Salvar alterações';
+    }
+  });
 }
 
 $('#lista-pedidos-admin').addEventListener('change', (e) => {
@@ -1400,6 +1532,105 @@ async function confirmarApagarCliente(r) {
   });
 }
 
+// ---------- 📱 Corrigir número do cliente (digitou o final errado) ----------
+// O cadastro é guardado pelo número, então "corrigir" = mudar tudo para o número certo:
+// o cadastro, TODOS os pedidos dele, a conta 📒 (se tiver). Se o número certo já tem
+// cadastro, os dois são juntados. No número errado fica só um aviso (trocadoPara):
+// quando o celular do cliente abrir o site de novo, ele passa sozinho para o número certo.
+function abrirCorrigirTel(telVelho) {
+  const r = S.clientes.find((c) => c.id === telVelho);
+  if (!r) { U.toast('Cliente não encontrado na lista.', 'erro-t'); return; }
+  abrirModal('📱 Corrigir número', `
+    <p style="margin-bottom:10px"><b>${esc(r.nome)}</b> · número de agora: <b>${U.fmtTel(telVelho)}</b></p>
+    <form id="form-tel" novalidate>
+      <label class="campo"><span>Número certo (com DDD)</span>
+        <input class="input" name="tel" inputmode="tel" autocomplete="off" value="${esc(U.fmtTel(telVelho))}"></label>
+      <p class="cu-dica" id="tel-info">Tudo do cliente passa para o número certo: cadastro, pedidos, histórico${C.contaDe(telVelho) ? ' e a conta 📒' : ''}. Quando ele abrir o site de novo no celular dele, já entra com o número certo.</p>
+      <p class="erro" id="tel-erro" role="alert"></p>
+    </form>`,
+  `<button type="button" class="btn btn-sec" data-fechar>Cancelar</button>
+   <button type="submit" form="form-tel" class="btn btn-primario" id="tel-ok">Salvar número</button>`);
+  const f = $('#form-tel');
+  const inp = f.elements.tel;
+  inp.addEventListener('input', () => {
+    inp.value = U.mascaraTel(inp.value);
+    $('#tel-erro').textContent = '';
+    const novo = U.normTel(inp.value);
+    const outro = novo && novo !== telVelho && S.clientes.find((c) => c.id === novo);
+    $('#tel-erro').innerHTML = outro ? `<span style="color:var(--texto)">⚠️ Esse número já é de <b>${esc(outro.nome)}</b>. Se for a mesma pessoa, salve: os dois cadastros viram um só (pedidos e totais somados).</span>` : '';
+  });
+  setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 50);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const novo = U.normTel(inp.value);
+    if (!novo) { $('#tel-erro').textContent = 'Número inválido. Digite com DDD, ex.: (71) 99999-1234'; inp.focus(); return; }
+    if (novo === telVelho) { $('#tel-erro').textContent = 'É o mesmo número. Mude os dígitos errados.'; return; }
+    const btn = $('#tel-ok');
+    btn.disabled = true;
+    btn.textContent = 'Corrigindo…';
+    try {
+      await corrigirTel(telVelho, novo);
+      fecharModal();
+      U.toast(`Número corrigido: ${U.fmtTel(novo)} ✓`);
+      setTimeout(() => abrirCliente(novo), 300);
+    } catch (err) {
+      tratarErro(err);
+      $('#tel-erro').textContent = 'Não foi possível corrigir. Confira a internet e tente de novo.';
+      btn.disabled = false;
+      btn.textContent = 'Salvar número';
+    }
+  });
+}
+async function corrigirTel(velho, novo) {
+  const [sV, sN, pV, pN] = await Promise.all([
+    getDoc(doc(db, 'clientes', velho)), getDoc(doc(db, 'clientes', novo)),
+    getDocs(query(collection(db, 'pedidos'), where('clienteTel', '==', velho))),
+    getDocs(query(collection(db, 'pedidos'), where('clienteTel', '==', novo))),
+  ]);
+  const a = sV.exists() ? sV.data() : {};
+  const b = sN.exists() && !sN.data().trocadoPara ? sN.data() : null;
+  const ms = (t) => U.toDate(t)?.getTime() ?? null;
+  const menor = (x, y) => ((ms(x) ?? Infinity) <= (ms(y) ?? Infinity) ? x : y);
+  const maior = (x, y) => ((ms(x) ?? -Infinity) >= (ms(y) ?? -Infinity) ? x : y);
+  const todos = [...pV.docs, ...pN.docs].map((d) => ({ id: d.id, t: ms(d.data().criadoEm) || 0 })).sort((x, y) => y.t - x.t);
+  const junto = { ...a, telefone: novo };
+  delete junto.trocadoPara; delete junto.trocadoEm;
+  if (b) {
+    Object.assign(junto, {
+      nome: b.nome || a.nome, apelido: b.apelido || a.apelido || '',
+      totalPedidos: (a.totalPedidos || 0) + (b.totalPedidos || 0),
+      totalGasto: U.round2((a.totalGasto || 0) + (b.totalGasto || 0)),
+      criadoEm: menor(a.criadoEm, b.criadoEm), primeiroPedidoEm: menor(a.primeiroPedidoEm, b.primeiroPedidoEm),
+      ultimoPedidoEm: maior(a.ultimoPedidoEm, b.ultimoPedidoEm),
+      ultimoEndereco: (ms(b.ultimoPedidoEm) || 0) >= (ms(a.ultimoPedidoEm) || 0) ? (b.ultimoEndereco || a.ultimoEndereco) : (a.ultimoEndereco || b.ultimoEndereco),
+    });
+  }
+  if (todos.length) junto.ultimosPedidos = todos.map((x) => x.id).slice(0, 20);
+  Object.keys(junto).forEach((k) => junto[k] === undefined && delete junto[k]);
+  // pedidos primeiro (em lotes de até 400), depois o cadastro
+  const ids = pV.docs.map((d) => d.id);
+  for (let i = 0; i < ids.length; i += 400) {
+    const bt = writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => bt.update(doc(db, 'pedidos', id), { clienteTel: novo }));
+    await bt.commit();
+  }
+  const bt = writeBatch(db);
+  bt.set(doc(db, 'clientes', novo), junto);
+  // no número errado fica só o aviso (sem criadoEm: se o dono de verdade desse número
+  // fizer um pedido, o site dele consegue regravar o cadastro do zero)
+  bt.set(doc(db, 'clientes', velho), { nome: a.nome || 'Número corrigido', telefone: velho, totalPedidos: 0, totalGasto: 0, trocadoPara: novo, trocadoEm: serverTimestamp() });
+  await bt.commit();
+  // 📒 conta: passa para o número novo
+  const cc = C.CONTAS.clientes[velho];
+  const fechs = Object.entries(C.CONTAS.fechamentos).filter(([, x]) => x.tel === velho);
+  if (cc || fechs.length) {
+    await setDoc(doc(db, 'custos', 'contas'), {
+      clientes: { ...(cc ? { [novo]: { ...(C.CONTAS.clientes[novo] || {}), ...cc } } : {}), [velho]: deleteField() },
+      fechamentos: Object.fromEntries(fechs.map(([id]) => [id, { tel: novo }])),
+    }, { merge: true });
+  }
+}
+
 async function abrirCliente(id) {
   const r = linhasClientes().find((x) => x.id === id);
   if (!r) return;
@@ -1411,7 +1642,7 @@ async function abrirCliente(id) {
       <div class="stat"><small>Total gasto</small><strong>${fmtBRL(r.totalGasto)}</strong></div>
       <div class="stat"><small>Ticket médio</small><strong>${fmtBRL(r.ticket)}</strong></div>
     </div>
-    <div class="pc-bloco" style="margin-bottom:8px">📱 ${U.fmtTel(r.telefone)}<br>
+    <div class="pc-bloco" style="margin-bottom:8px">📱 ${U.fmtTel(r.telefone)} <button type="button" class="link" id="cli-tel-corrigir">✏️ Corrigir número</button><br>
       📅 Cliente desde ${U.fmtData(r.prim || U.toDate(r.criadoEm))} · último pedido ${U.fmtData(r.ult)}</div>
     <div class="pc-bloco" style="margin-bottom:16px">📍 ${e ? esc(enderecoTexto({ tipo: 'entrega', endereco: e }).replace(/^🛵 /, '')) : 'Nenhum endereço salvo'}</div>
     <div class="cartao-conta" id="cli-conta"></div>
@@ -1420,6 +1651,7 @@ async function abrirCliente(id) {
     `<button type="button" class="btn btn-perigo" id="cli-apagar">🗑️ Apagar cliente</button>
      <a class="btn btn-whats" href="${esc(U.linkWhats(r.telefone))}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`);
   $('#cli-apagar').addEventListener('click', () => confirmarApagarCliente(r));
+  $('#cli-tel-corrigir').addEventListener('click', () => abrirCorrigirTel(r.id));
   renderContaCliente(r);
   try {
     const snap = await getDocs(query(collection(db, 'pedidos'), where('clienteTel', '==', r.telefone)));

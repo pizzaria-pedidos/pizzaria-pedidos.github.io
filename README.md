@@ -8,7 +8,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **`admin.html`**: painel (pedidos com som, cardápio, clientes, ajustes)
 - HTML + CSS + JavaScript puro, sem build. Firebase (Firestore + Authentication). Hospedagem no GitHub Pages.
 
-## ✅ Status atual (29/11/2026): no ar
+## ✅ Status atual (30/11/2026): no ar
 
 | | |
 |---|---|
@@ -106,6 +106,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **Ajustes de 28/11/2026 (3):** grifo dos sabores mais suave (amarelo transparente, com espaço entre eles); **som sempre ligado**: o toque em "Entrar" já libera o som, qualquer toque ou tecla também, e com as **notificações** permitidas o pedido novo avisa mesmo sem tocar na tela ou com o painel minimizado. Versão dos arquivos `?v=34`.
 - **Correções de 29/11/2026:** (1) em Clientes, "Último pedido" conta **dias do calendário** de Salvador: pedido de ontem às 23h aparece "(ontem)", e não "(hoje)"; anteontem aparece "(2d)". (2) Com o 👁️ ligado, o **Total** de pedidos de entrega às vezes voltava a aparecer ao recarregar ou trocar de aba; agora nenhum valor escapa. Versão dos arquivos `?v=35`.
 - **Novidade de 29/11/2026: 📒 Cliente de conta** (compra no mês e paga depois). Pedidos aparecem normais para fazer, mas ficam fora do faturamento e do balanço até a conta fechar. Área 🔒 → 🤝 Contas com total, acréscimo %, custo, lucro, extrato e fechamento. Versão dos arquivos `?v=36`. **Para revisar com o Eduardo.**
+- **Novidades de 30/11/2026:** **✏️ Editar pedido** (borda esquecida, item a mais ou a menos, observação), **📱 Corrigir número do cliente** (final digitado errado) e **grifos** no card: borda em vermelho claro e observação em azul claro. Versão dos arquivos `?v=37`.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -229,6 +230,22 @@ Dica: salve o link como **mensagem rápida** no WhatsApp Business (ex.: `/cardap
   3. **Ver a conta:** 🔒 → **🤝 Contas** → **Abrir** no cliente. Mostra cada pedido (data, código, o que pediu, valor), o **subtotal**, o **acréscimo** (%), o **total a cobrar**, o **custo** e o **lucro** (produtos + acréscimo − custo; taxas de entrega à parte).
   4. **📄 Mandar extrato no WhatsApp** abre o WhatsApp do cliente com o extrato pronto (pedidos, acréscimo, total e a sua chave Pix). **📋 Copiar extrato** copia o mesmo texto.
   5. **✅ Fechar conta:** guarda o fechamento. O total, o custo e o lucro **entram no Balanço do dia do fechamento**, e a conta em aberto zera. Em **Contas fechadas** dá para mandar o extrato de novo, **✅ Marcar como pago** e, se fechou por engano, **Desfazer fechamento**.
+- **✏️ Editar pedido (ex.: o cliente esqueceu a borda, mas pagou por ela):**
+  1. No card do pedido, toque em **⋯ Mais opções → ✏️ Editar pedido**.
+  2. Mude o que precisar: **Borda**, **Adicionais** (− / +), **Quantidade**, **Observação**, **Tirar item** ou **➕ Acrescentar item** (bebida etc.).
+  3. Embaixo aparecem o **Total antes** e o **Total novo**. Toque em **Salvar alterações**.
+  - O preço da pizza que o cliente pagou continua o mesmo; só entra a diferença da borda/adicionais/itens.
+  - O total do pedido, o faturamento, o Balanço (o custo é recalculado, com a borda) e o "já gastou" do cliente acompanham.
+  - O card ganha a linha **"✏️ Pedido editado no painel · total antes R$ …"**.
+  - Pedido de uma conta 📒 já fechada não pode ser editado (desfaça o fechamento antes).
+- **📱 Corrigir número do cliente (digitou o final errado):**
+  1. No card do pedido: **⋯ Mais opções → 📱 Corrigir o número do cliente**. Ou em **Clientes** → toque no cliente → **✏️ Corrigir número**.
+  2. Apague o número errado, digite o certo e toque em **Salvar número**.
+  - Tudo passa para o número certo: cadastro, **todos os pedidos**, histórico e a conta 📒 (se ele for cliente de conta). O botão **📲 Informar cliente** passa a ir para o número certo.
+  - Se o número certo **já tinha cadastro**, aparece um aviso; ao salvar, os dois cadastros viram um só (pedidos e totais somados).
+  - **O celular do cliente se corrige sozinho:** da próxima vez que ele abrir o site, entra com o número certo.
+  - Se o dono de verdade do número errado um dia abrir o site, o site pede para ele conferir o número uma vez e depois funciona normal.
+- **Grifos no card do pedido:** sabores em **amarelo**, **borda em vermelho claro** e **observação em azul claro**, para achar rápido.
 - **💸 Ajustar valor (desconto, cortesia, divergência):** quando o cliente pagou um valor diferente do pedido:
   1. Em **Pedidos**, escolha o **dia** do pedido no campo de data.
   2. No card do pedido, toque em **⋯ Mais opções → 💸 Ajustar valor**.
@@ -383,5 +400,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=36` → `?v=37` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=37` → `?v=38` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

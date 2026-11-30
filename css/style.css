@@ -831,6 +831,12 @@ body.modo-balcao nav.abas { display: none !important; }
 /* sabores grifados no card do pedido */
 mark.sabor { background: rgba(255, 212, 59, 0.32); color: inherit; font-weight: 700; padding: 0 3px; border-radius: 3px; margin-right: 6px; }
 .pc-itens .det:has(mark.sabor) { line-height: 1.9; }
+/* borda: vermelho leve e translúcido · observação: azul leve */
+mark.borda { background: rgba(239, 68, 68, 0.2); color: inherit; font-weight: 700; padding: 0 4px; border-radius: 3px; }
+mark.obs { background: rgba(59, 130, 246, 0.16); color: inherit; font-weight: 700; padding: 1px 5px; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) mark.borda { background: rgba(239, 68, 68, 0.28); color: #ffc9c9; } :root:not([data-theme='light']) mark.obs { background: rgba(96, 165, 250, 0.24); color: #cfe3ff; } }
+:root[data-theme='dark'] mark.borda { background: rgba(239, 68, 68, 0.28); color: #ffc9c9; }
+:root[data-theme='dark'] mark.obs { background: rgba(96, 165, 250, 0.24); color: #cfe3ff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) mark.sabor { background: rgba(255, 212, 59, 0.22); color: #ffe9a8; } }
 :root[data-theme='dark'] mark.sabor { background: rgba(255, 212, 59, 0.22); color: #ffe9a8; }
 
@@ -847,3 +853,15 @@ mark.sabor { background: rgba(255, 212, 59, 0.32); color: inherit; font-weight: 
 .tag-pago { background: #e6f4ea; color: #1e7b34; }
 .tag-apagar { background: #fff4d6; color: #8a5a00; }
 .conta-fechada-card .cli-av { background: #ece6ff; }
+
+/* ✏️ Editar pedido */
+.ed-item { border: 1px solid var(--borda); border-radius: var(--raio-peq); padding: 10px 12px; margin-bottom: 10px; background: var(--superficie-2); }
+.ed-item .campo { margin: 8px 0 0; }
+.ed-topo { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ed-linha { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 6px; flex-wrap: wrap; }
+.ed-adic { margin-top: 4px; }
+.ed-qtd { display: inline-flex; align-items: center; gap: 8px; }
+.ed-qtd b { min-width: 1.5em; text-align: center; }
+.ed-add { margin: 4px 0 12px; }
+.ed-total { margin-bottom: 8px; }
+.pc-editado { font-size: .85rem; font-weight: 700; color: var(--texto-2); margin: -2px 0 8px; }

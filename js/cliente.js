@@ -4,8 +4,8 @@
 import {
   app, db, configurado, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, limit,
   runTransaction, serverTimestamp,
-} from './firebase-config.js?v=36';
-import * as U from './utils.js?v=36';
+} from './firebase-config.js?v=37';
+import * as U from './utils.js?v=37';
 
 const { esc, fmtBRL } = U;
 // 🏪 Modo balcão: o dono, logado no painel, faz o pedido pelo cliente que está na porta (ou no telefone).
@@ -196,7 +196,15 @@ async function iniciar() {
 
   if (telUrl && telUrl !== salvo?.tel) {
     // Link personalizado (?tel=...): se já é cliente, entra direto
-    const snap = await U.comTimeout(getDoc(doc(db, 'clientes', telUrl)), 6000).catch(() => null);
+    let snap = await U.comTimeout(getDoc(doc(db, 'clientes', telUrl)), 6000).catch(() => null);
+    // número corrigido pela pizzaria: o link antigo leva para o número certo
+    if (snap?.exists() && snap.data().trocadoPara) {
+      const novo = snap.data().trocadoPara;
+      snap = await U.comTimeout(getDoc(doc(db, 'clientes', novo)), 6000).catch(() => null);
+      if (snap?.exists() && snap.data().nome) { entrar({ tel: novo, nome: snap.data().nome, apelido: snap.data().apelido || '' }, snap.data()); return; }
+      mostrarBoasVindas(novo);
+      return;
+    }
     if (snap?.exists() && snap.data().nome) {
       entrar({ tel: telUrl, nome: snap.data().nome, apelido: snap.data().apelido || '' }, snap.data());
       return;
@@ -242,7 +250,14 @@ function entrar(cli, dados = {}) {
 
 async function carregarDadosCliente() {
   try {
-    const snap = await U.comTimeout(getDoc(doc(db, 'clientes', S.cliente.tel)), 8000);
+    let snap = await U.comTimeout(getDoc(doc(db, 'clientes', S.cliente.tel)), 8000);
+    // 📱 a pizzaria corrigiu o número deste cliente: este aparelho passa a usar o número certo
+    if (snap.exists() && snap.data().trocadoPara && U.lsGet('pz_tel_confirmado', '') !== S.cliente.tel) {
+      const novo = snap.data().trocadoPara;
+      snap = await U.comTimeout(getDoc(doc(db, 'clientes', novo)), 8000);
+      S.cliente = { tel: novo, nome: snap.exists() && snap.data().nome ? snap.data().nome : S.cliente.nome, apelido: S.cliente.apelido || (snap.exists() && snap.data().apelido) || '' };
+      U.lsSet('pz_cliente', { tel: novo, nome: S.cliente.nome, apelido: S.cliente.apelido });
+    }
     if (snap.exists()) {
       const d = snap.data();
       S.cliente = { ...S.cliente, ...d, tel: S.cliente.tel, nome: S.cliente.nome, apelido: S.cliente.apelido || d.apelido || '' };
@@ -264,6 +279,7 @@ function preencherEnderecoSalvo() {
 
 $('#id-tel').addEventListener('input', (e) => (e.target.value = U.mascaraTel(e.target.value)));
 
+let confirmarTel = '';
 $('#form-id').addEventListener('submit', async (e) => {
   e.preventDefault();
   const erro = $('#id-erro');
@@ -284,7 +300,20 @@ $('#form-id').addEventListener('submit', async (e) => {
   try {
     const ref = doc(db, 'clientes', tel);
     const snap = await U.comTimeout(getDoc(ref), 8000);
-    if (!snap.exists()) {
+    if (snap.exists() && snap.data().trocadoPara) {
+      // número que a pizzaria corrigiu (alguém tinha digitado errado): pede para conferir uma vez
+      if (confirmarTel !== tel) {
+        confirmarTel = tel;
+        btn.disabled = false;
+        btn.textContent = 'Continuar';
+        $('#campo-tel').classList.add('invalido');
+        erro.textContent = '⚠️ Confira o seu número: ele parece ter sido digitado errado antes. Se estiver certo, toque em "Continuar" de novo.';
+        $('#id-tel').focus();
+        return;
+      }
+      U.lsSet('pz_tel_confirmado', tel);   // é o dono deste número: não troca sozinho
+      dados = { totalPedidos: 0 };
+    } else if (!snap.exists()) {
       await U.comTimeout(
         setDoc(ref, { nome, telefone: tel, criadoEm: serverTimestamp(), totalPedidos: 0, totalGasto: 0 }),
         8000,
@@ -1065,7 +1094,9 @@ async function registrarPedido(pedido) {
     tx.set(pedRef, { ...pedido, numero, criadoEm: serverTimestamp() });
     if (!cliRef) return { numero, codigo: U.codigoPedido(pedRef.id), totalPedidos: 0, desde: new Date() };
 
-    const cli = cliSnap.exists() ? cliSnap.data() : null;
+    // cadastro com trocadoPara = só o aviso de "número corrigido": o pedido regrava o cadastro do zero
+    const aviso = cliSnap.exists() && !!cliSnap.data().trocadoPara;
+    const cli = cliSnap.exists() && !aviso ? cliSnap.data() : null;
     const totalPedidos = (cli?.totalPedidos || 0) + 1;
     const dados = {
       nome: pedido.clienteNome,
@@ -1078,7 +1109,9 @@ async function registrarPedido(pedido) {
     if (pedido.endereco) dados.ultimoEndereco = pedido.endereco;
     // apelido vai junto com o pedido (não se perde se a página sair rápido para o WhatsApp)
     if (S.cliente?.apelido) dados.apelido = S.cliente.apelido;
-    if (!cli) {
+    if (aviso) {
+      tx.set(cliRef, { ...dados, primeiroPedidoEm: serverTimestamp() });   // sem criadoEm (regra: igual ao do aviso, que não tem)
+    } else if (!cli) {
       tx.set(cliRef, { ...dados, criadoEm: serverTimestamp(), primeiroPedidoEm: serverTimestamp() });
     } else {
       if (!cli.primeiroPedidoEm) dados.primeiroPedidoEm = serverTimestamp();
@@ -1331,7 +1364,9 @@ async function procurarClienteBalcao() {
   try {
     const snap = await U.comTimeout(getDoc(doc(db, 'clientes', tel)), 6000);
     if (U.normTel($('#bc-tel').value) !== tel) return;   // mudou o número enquanto buscava
-    if (snap.exists() && snap.data().nome) {
+    if (snap.exists() && snap.data().trocadoPara) {
+      $('#bc-achado').innerHTML = `⚠️ Este número foi corrigido para <b>${U.fmtTel(snap.data().trocadoPara)}</b>. Use o número certo.`;
+    } else if (snap.exists() && snap.data().nome) {
       bcDados = snap.data();
       if (!$('#bc-nome').value.trim()) $('#bc-nome').value = bcDados.nome;
       const n = bcDados.totalPedidos || 0;
