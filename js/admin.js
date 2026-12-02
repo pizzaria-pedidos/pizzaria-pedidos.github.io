@@ -4,14 +4,14 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=39';
+} from './firebase-config.js?v=40';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=39';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=39';
-import * as C from './contas.js?v=39';
+import * as U from './utils.js?v=40';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=40';
+import * as C from './contas.js?v=40';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -1437,6 +1437,8 @@ function linhasClientes() {
       totalGasto: U.round2(c.totalGasto || 0),
       ticket: c.totalPedidos ? c.totalGasto / c.totalPedidos : 0,
       prim: U.toDate(c.primeiroPedidoEm),
+      // 📅 quando a pessoa se cadastrou (pôs o número e o nome e entrou no cardápio); cadastro antigo sem a data: o 1º pedido
+      cad: U.toDate(c.criadoEm) || U.toDate(c.primeiroPedidoEm),
       ult,
       dias,
       sumido: dias != null && dias > S.loja.diasSumido,
@@ -1477,10 +1479,11 @@ function renderClientes() {
         <td class="num">${r.totalPedidos}</td>
         <td class="num">${fmtBRL(r.totalGasto)}</td>
         <td class="num">${fmtBRL(r.ticket)}</td>
+        <td>${r.cad ? `${U.fmtData(r.cad)} <small style="color:var(--texto-2)">${U.fmtHoraMin(r.cad)}</small>` : '—'}</td>
         <td>${U.fmtData(r.prim)}</td>
         <td>${r.ult ? `${U.fmtData(r.ult)} <small style="color:var(--texto-2)">(${U.textoDias(r.dias)})</small>` : '—'}</td>
       </tr>`).join('')
-    : '<tr><td colspan="7" class="vazio">Nenhum cliente encontrado.</td></tr>';
+    : '<tr><td colspan="8" class="vazio">Nenhum cliente encontrado.</td></tr>';
 }
 $('#cli-busca').addEventListener('input', renderClientes);
 $('#cli-filtro').addEventListener('change', renderClientes);
@@ -1643,6 +1646,7 @@ async function abrirCliente(id) {
       <div class="stat"><small>Ticket médio</small><strong>${fmtBRL(r.ticket)}</strong></div>
     </div>
     <div class="pc-bloco" style="margin-bottom:8px">📱 ${U.fmtTel(r.telefone)} <button type="button" class="link" id="cli-tel-corrigir">✏️ Corrigir número</button><br>
+      📝 Cadastrou-se em ${r.cad ? `${U.fmtData(r.cad)} às ${U.fmtHoraMin(r.cad)}` : '—'}<br>
       📅 Cliente desde ${U.fmtData(r.prim || U.toDate(r.criadoEm))} · último pedido ${U.fmtData(r.ult)}</div>
     <div class="pc-bloco" style="margin-bottom:16px">📍 ${e ? esc(enderecoTexto({ tipo: 'entrega', endereco: e }).replace(/^🛵 /, '')) : 'Nenhum endereço salvo'}</div>
     <div class="cartao-conta" id="cli-conta"></div>

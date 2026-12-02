@@ -8,11 +8,11 @@
 //    custosPedidos/{id}   → custo/venda/lucro gravados de cada pedido
 // =====================================================================
 import {
-  db, doc, getDoc, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=39';
-import * as U from './utils.js?v=39';
-import * as N from './notas.js?v=39';
-import * as C from './contas.js?v=39';
+  db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
+} from './firebase-config.js?v=40';
+import * as U from './utils.js?v=40';
+import * as N from './notas.js?v=40';
+import * as C from './contas.js?v=40';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -478,7 +478,7 @@ export function sairCustos() {
 // ---------------------------------------------------------------------
 //  Render
 // ---------------------------------------------------------------------
-const ABAS = [['balanco', '📒', 'Balanço'], ['contas', '🤝', 'Contas'], ['nota', '📥', 'Nota fiscal'], ['fichas', '📋', 'Fichas'], ['lucro', '💲', 'Lucro'], ['gramas', '⚖️', 'Gramas']];
+const ABAS = [['balanco', '📒', 'Balanço'], ['graficos', '📈', 'Gráficos'], ['contas', '🤝', 'Contas'], ['nota', '📥', 'Nota fiscal'], ['fichas', '📋', 'Fichas'], ['lucro', '💲', 'Lucro'], ['gramas', '⚖️', 'Gramas']];
 const FICHAS = [['ingredientes', '🧾 Ingredientes'], ['massa', 'Massa'], ['base', 'Base e tamanhos'], ['sabores', 'Sabores'], ['bordas', 'Bordas'], ['adicionais', 'Adicionais'], ['simples', 'Bebidas e outros']];
 
 function render() {
@@ -493,6 +493,7 @@ function render() {
     <div id="cu-corpo">${corpo()}</div>`;
   if (TAB === 'balanco') ouvirBalanco();
   if (TAB === 'contas') ouvirContasPedidos();
+  if (TAB === 'graficos') carregarGraficos();
   statusSalvo();
 }
 function corpo() {
@@ -501,6 +502,7 @@ function corpo() {
   if (TAB === 'nota') return viewNota();
   if (TAB === 'balanco') return '<div id="cu-bal"><span class="sk sk-card"></span></div>';
   if (TAB === 'contas') return '<div id="cu-contas"><span class="sk sk-card"></span></div>';
+  if (TAB === 'graficos') return '<div id="cu-gr"><span class="sk sk-card"></span></div>';
   return { ingredientes: viewIngredientes, massa: viewMassa, base: viewBase, sabores: viewSabores, bordas: viewBordas, adicionais: viewAdicionais, simples: viewSimples }[FICHA]();
 }
 
@@ -1229,6 +1231,7 @@ document.addEventListener('click', (e) => {
   const a = t.dataset.cu;
   if (a === 'sair') { sairCustos(); ctx.mostrarView('pedidos'); return; }
   if (a === 'tab') { TAB = t.dataset.v; render(); return; }
+  if (a === 'grPeriodo') { GR.periodo = t.dataset.v; carregarGraficos(); return; }
   if (a === 'contaVer') { CONTA_SEL = t.dataset.tel; renderContas(); return; }
   if (a === 'contaVoltar') { CONTA_SEL = ''; renderContas(); return; }
   if (a === 'contaExtrato') { enviarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
@@ -1540,3 +1543,162 @@ async function desfazerFechamento(id) {
     U.toast('Fechamento desfeito');
   } catch (e) { ctx.tratarErro(e); U.toast('Não foi possível desfazer.', 'erro-t'); }
 }
+
+// =====================================================================
+//  📈 Gráficos — pizzas vendidas, faturamento e lucro por dia (ou por mês)
+//  Lê os pedidos já feitos (inclusive os antigos). Mesmas contas do Balanço:
+//  • pizzas: todos os pedidos não cancelados (inclusive os de cliente de conta, que foram feitas no dia);
+//  • faturamento: o que o cliente pagou (valor recebido, com entrega/cartão), sem os pedidos de conta em aberto;
+//    conta fechada entra no dia do fechamento;
+//  • lucro: venda dos produtos − custo (custo gravado no pedido; se não tiver, calcula com as fichas de agora).
+// =====================================================================
+const GR = { periodo: '7', vez: 0 };
+const PERIODOS = [['7', '7 dias'], ['30', '30 dias'], ['meses', 'Por mês (tudo)']];
+const chaveDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const chaveMes = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const DIAS_CURTO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const pizzasDo = (p) => (p.itens || []).filter((it) => it.tipo === 'pizza').reduce((t, it) => t + (it.qtd || 1), 0);
+
+async function carregarGraficos() {
+  const el = $('#cu-gr');
+  if (!el) return;
+  const vez = ++GR.vez;
+  const porMes = GR.periodo === 'meses';
+  const hoje = inicioDia(new Date());
+  // períodos: os últimos N dias (com hoje) ou, por mês, desde o primeiro pedido
+  const ini = porMes ? null : new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - Number(GR.periodo) + 1);
+  el.innerHTML = `${filtrosGr()}<span class="sk sk-card"></span>`;
+  let peds, salvos;
+  try {
+    const [sp, sc] = await Promise.all([
+      getDocs(ini ? query(collection(db, 'pedidos'), where('criadoEm', '>=', Timestamp.fromDate(ini))) : collection(db, 'pedidos')),
+      getDocs(ini ? query(collection(db, 'custosPedidos'), where('data', '>=', Timestamp.fromDate(ini))) : collection(db, 'custosPedidos')),
+    ]);
+    peds = sp.docs.map((d) => ({ id: d.id, ...d.data() }));
+    salvos = Object.fromEntries(sc.docs.map((d) => [d.id, d.data()]));
+  } catch (e) {
+    ctx.tratarErro(e);
+    if (vez === GR.vez && $('#cu-gr')) $('#cu-gr').innerHTML = `${filtrosGr()}<p class="erro">Não foi possível carregar os pedidos. Confira a internet e toque no período de novo.</p>`;
+    return;
+  }
+  if (vez !== GR.vez || !$('#cu-gr')) return;   // trocou de período enquanto carregava
+
+  // barras vazias para cada dia/mês do período (dia sem pedido = 0)
+  const baldes = new Map();
+  const novo = (k, rot, rotLongo) => baldes.set(k, { k, rot, rotLongo, pizzas: 0, fat: 0, lucro: 0, pedidos: 0 });
+  const datas = peds.map((p) => U.toDate(p.criadoEm)).filter(Boolean);
+  if (porMes) {
+    const primeiro = datas.length ? new Date(Math.min(...datas.map((d) => d.getTime()))) : hoje;
+    for (let d = new Date(primeiro.getFullYear(), primeiro.getMonth(), 1); d <= hoje; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+      novo(chaveMes(d), `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`, `${MESES[d.getMonth()]} de ${d.getFullYear()}`);
+    }
+  } else {
+    for (let d = new Date(ini); d <= hoje; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      novo(chaveDia(d), U.fmtData(d).slice(0, 5), `${DIAS_CURTO[d.getDay()]}, ${U.fmtData(d)}`);
+    }
+  }
+  const chave = porMes ? chaveMes : chaveDia;
+  for (const p of peds) {
+    const d = U.toDate(p.criadoEm);
+    const b = d && baldes.get(chave(d));
+    if (!b || p.status === 'cancelado') continue;
+    b.pizzas += pizzasDo(p);
+    if (C.foraDoDia(p)) continue;   // 📒 conta: o dinheiro entra quando a conta fecha
+    const c = salvos[p.id] || calcPedido(p);
+    b.pedidos += 1;
+    b.fat += U.valorRecebido(p);
+    b.lucro += c.venda - U.descontoAjuste(p) - c.custo;
+  }
+  for (const f of Object.values(C.CONTAS.fechamentos || {})) {
+    const b = baldes.get(chave(new Date(f.fechadaEm)));
+    if (b) { b.fat += f.total; b.lucro += f.lucro; }
+  }
+  const lista = [...baldes.values()].map((b) => ({ ...b, fat: U.round2(b.fat), lucro: U.round2(b.lucro) }));
+  const tot = lista.reduce((t, b) => ({ pizzas: t.pizzas + b.pizzas, fat: t.fat + b.fat, lucro: t.lucro + b.lucro }), { pizzas: 0, fat: 0, lucro: 0 });
+  const n = lista.length || 1;
+  const hj = porMes ? null : lista[lista.length - 1];
+  const fmtQ = (v) => String(v);
+  const media = (v, f) => f(porMes ? v / n : v / n);
+  $('#cu-gr').innerHTML = `${filtrosGr()}
+    <div class="gr-tiles">
+      ${hj ? `<div class="gr-tile gr-hoje"><small>Hoje</small><b>${hj.pizzas} pizza${hj.pizzas === 1 ? '' : 's'}</b><span>${brl(hj.fat)} · lucro ${brl(hj.lucro)}</span></div>` : ''}
+      <div class="gr-tile"><small>🍕 Pizzas no período</small><b>${tot.pizzas}</b><span>média ${media(tot.pizzas, (v) => v.toFixed(1).replace('.', ','))} por ${porMes ? 'mês' : 'dia'}</span></div>
+      <div class="gr-tile"><small>💵 Faturamento</small><b>${brl(tot.fat)}</b><span>média ${media(tot.fat, brl)} por ${porMes ? 'mês' : 'dia'}</span></div>
+      <div class="gr-tile"><small>💰 Lucro</small><b class="${tot.lucro < 0 ? 'neg' : ''}">${brl(tot.lucro)}</b><span>média ${media(tot.lucro, brl)} por ${porMes ? 'mês' : 'dia'}</span></div>
+    </div>
+    ${graficoHTML('🍕 Pizzas vendidas', lista, 'pizzas', fmtQ, (v) => `${v} pizza${v === 1 ? '' : 's'}`)}
+    ${graficoHTML('💵 Faturamento', lista, 'fat', brlCurto, brl)}
+    ${graficoHTML('💰 Lucro', lista, 'lucro', brlCurto, brl)}
+    <details class="cartao gr-tabela"><summary>📋 Ver em tabela</summary>
+      <div class="tbl"><table class="res"><tr><th>${porMes ? 'Mês' : 'Dia'}</th><th class="num">Pizzas</th><th class="num">Faturamento</th><th class="num">Lucro</th></tr>
+      ${[...lista].reverse().map((b) => `<tr><td>${esc(b.rotLongo)}</td><td class="num">${b.pizzas}</td><td class="num">${brl(b.fat)}</td><td class="num ${b.lucro < 0 ? 'neg' : ''}">${brl(b.lucro)}</td></tr>`).join('')}
+      </table></div></details>
+    ${p('Faturamento = o que os clientes pagaram (com entrega e taxa do cartão). Lucro = venda dos produtos − custo dos ingredientes e bebidas (como no Balanço). Pedidos de cliente de conta 📒 contam as pizzas no dia do pedido e o dinheiro no dia em que a conta fecha. Cancelados ficam de fora.')}`;
+}
+function filtrosGr() {
+  return `<div class="chips gr-filtros">${PERIODOS.map(([k, t]) => `<button type="button" class="chip ${GR.periodo === k ? 'on' : ''}" data-cu="grPeriodo" data-v="${k}">${t}</button>`).join('')}</div>`;
+}
+/** R$ curto para o eixo: 1234 → "R$ 1,2 mil" */
+const brlCurto = (v) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace('.', ',')} mil` : `R$ ${Math.round(v)}`);
+/** número "redondo" acima do máximo, para a linha de referência */
+function tetoRedondo(v) {
+  if (v <= 0) return 0;
+  const p10 = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p10).find((x) => x >= v);
+}
+/** Gráfico de barras simples em SVG: uma série, uma escala, toque/mouse na barra mostra o valor */
+function graficoHTML(titulo, lista, campo, fmtEixo, fmtValor) {
+  const W = 340, H = 150, E = 44, T = 14, B = 22;   // largura, altura, margem esquerda (eixo), topo, base (datas)
+  const vals = lista.map((b) => b[campo]);
+  const max = tetoRedondo(Math.max(0, ...vals)), min = Math.min(0, ...vals);
+  const lo = min < 0 ? -tetoRedondo(-min) : 0;
+  const faixa = (max - lo) || 1;
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / faixa);
+  const passo = (W - E) / lista.length;
+  const larg = Math.max(2, Math.min(28, passo - 2));   // 2px de folga entre as barras
+  const i0 = vals.indexOf(Math.max(...vals));
+  // datas embaixo: poucas, para não amontoar
+  const cada = Math.ceil(lista.length / 6);
+  const barras = lista.map((b, i) => {
+    const v = b[campo], x = E + i * passo + (passo - larg) / 2;
+    const y0 = y(0), y1 = y(v), topo = Math.min(y0, y1), alt = Math.max(v ? 1.5 : 0, Math.abs(y1 - y0));
+    const r = Math.min(4, larg / 2, alt);
+    // ponta arredondada só do lado de fora (a base fica reta na linha do zero)
+    const d = v >= 0
+      ? `M${x},${y0} V${topo + r} Q${x},${topo} ${x + r},${topo} H${x + larg - r} Q${x + larg},${topo} ${x + larg},${topo + r} V${y0} Z`
+      : `M${x},${y0} V${topo + alt - r} Q${x},${topo + alt} ${x + r},${topo + alt} H${x + larg - r} Q${x + larg},${topo + alt} ${x + larg},${topo + alt - r} V${y0} Z`;
+    const dica = `${b.rotLongo}: ${fmtValor(v)}`;
+    return `<g class="gr-b" tabindex="0" data-dica="${esc(dica)}"><rect class="gr-alvo" x="${E + i * passo}" y="${T}" width="${passo}" height="${H - T - B}"/>
+      ${alt ? `<path class="gr-barra${v < 0 ? ' gr-neg' : ''}" d="${d}"/>` : ''}<title>${esc(dica)}</title></g>
+      ${i % cada === 0 || i === lista.length - 1 ? `<text class="gr-x" x="${E + i * passo + passo / 2}" y="${H - 6}" text-anchor="middle">${esc(b.rot)}</text>` : ''}`;
+  }).join('');
+  const maiorX = E + i0 * passo + passo / 2;
+  return `<div class="cartao gr-cartao"><h3 class="gr-tit">${titulo}</h3>
+    <div class="gr-area"><svg viewBox="0 0 ${W} ${H}" class="gr-svg" role="img" aria-label="${esc(titulo)} por ${GR.periodo === 'meses' ? 'mês' : 'dia'}">
+      ${max ? `<line class="gr-grade" x1="${E}" x2="${W}" y1="${y(max)}" y2="${y(max)}"/><text class="gr-y" x="${E - 6}" y="${y(max) + 4}" text-anchor="end">${esc(fmtEixo(max))}</text>` : ''}
+      ${lo ? `<line class="gr-grade" x1="${E}" x2="${W}" y1="${y(lo)}" y2="${y(lo)}"/><text class="gr-y" x="${E - 6}" y="${y(lo) + 4}" text-anchor="end">${esc(fmtEixo(lo))}</text>` : ''}
+      <text class="gr-y" x="${E - 6}" y="${y(0) + 4}" text-anchor="end">0</text>
+      ${barras}
+      <line class="gr-zero" x1="${E}" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>
+      ${vals[i0] > 0 ? `<text class="gr-rot" x="${Math.min(W - 4, Math.max(E + 4, maiorX))}" y="${y(vals[i0]) - 4}" text-anchor="${maiorX > W - 30 ? 'end' : maiorX < E + 30 ? 'start' : 'middle'}">${esc(fmtEixo(vals[i0]))}</text>` : ''}
+    </svg><div class="gr-dica" hidden></div></div></div>`;
+}
+// dica (tooltip): mouse por cima ou toque na barra
+function mostrarDica(g) {
+  const area = g.closest('.gr-area');
+  const dica = area.querySelector('.gr-dica');
+  area.querySelectorAll('.gr-b.on').forEach((x) => x.classList.remove('on'));
+  g.classList.add('on');
+  dica.textContent = g.dataset.dica;
+  dica.hidden = false;
+  const ra = area.getBoundingClientRect(), rb = g.querySelector('.gr-alvo').getBoundingClientRect();
+  const x = rb.left + rb.width / 2 - ra.left;
+  dica.style.left = `${Math.max(4, Math.min(ra.width - dica.offsetWidth - 4, x - dica.offsetWidth / 2))}px`;
+}
+document.addEventListener('pointerover', (e) => { const g = e.target.closest?.('#cu-gr .gr-b'); if (g) mostrarDica(g); });
+document.addEventListener('focusin', (e) => { const g = e.target.closest?.('#cu-gr .gr-b'); if (g) mostrarDica(g); });
+document.addEventListener('pointerout', (e) => {
+  const area = e.target.closest?.('#cu-gr .gr-area');
+  if (area && !area.contains(e.relatedTarget) && e.pointerType === 'mouse') { area.querySelector('.gr-dica').hidden = true; area.querySelectorAll('.gr-b.on').forEach((x) => x.classList.remove('on')); }
+});
