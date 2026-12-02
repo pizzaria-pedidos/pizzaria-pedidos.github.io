@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=40';
+const V = 'v=41';
 const shots = path.join(DIR, 'shots-graficos');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -109,19 +109,40 @@ await adm.waitForSelector('#cu-gr .gr-resumo');
 let t = br(await adm.textContent('#cu-gr'));
 check(/Hoje: 2 pizzas · R\$ 119,00 · lucro/.test(t), '"Hoje: 2 pizzas · R$ 119,00 · lucro …" (o cancelado fica de fora)');
 check(/Pizzas\s*3\b/.test(t) && /Faturamento\s*R\$ 183,00/.test(t), '7 dias: 3 pizzas e R$ 183,00 (hoje + ontem)');
+const SIG = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+const dm = (ms) => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const hojeTxt = `${SIG[new Date().getDay()]} ${dm(Date.now())}`;
 const g = await adm.evaluate(() => ({ svgs: document.querySelectorAll('#cu-gr svg').length, cols: document.querySelectorAll('#cu-gr .gr-b').length,
-  fat: document.querySelectorAll('#cu-gr .gr-fat').length, luc: document.querySelectorAll('#cu-gr .gr-luc').length,
-  pz: [...document.querySelectorAll('#cu-gr .gr-pz')].map((x) => x.textContent).join(','), alt: Math.round(document.querySelector('#cu-gr svg').getBoundingClientRect().height),
-  leg: document.querySelector('#cu-gr .gr-legenda').textContent }));
-check(g.svgs === 1 && g.cols === 7 && g.fat === 2 && g.luc === 2 && g.pz === '1,2', `UM gráfico só: 7 dias, faturamento + lucro nos 2 dias com venda, pizzas embaixo (${g.pz})`);
-check(g.leg.includes('Faturamento') && g.leg.includes('Lucro') && g.leg.includes('pizzas vendidas'), `legenda: ${g.leg}`);
-check(g.alt < 190, `compacto: o gráfico tem ${g.alt}px de altura no celular`);
+  linha: !!document.querySelector('#cu-gr path.gr-linha'), barras: document.querySelectorAll('#cu-gr .gr-fat, #cu-gr .gr-luc').length,
+  nums: [...document.querySelectorAll('#cu-gr .gr-num')].map((x) => x.textContent).join(','),
+  sigs: [...document.querySelectorAll('#cu-gr .gr-x')].map((x) => [...x.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')),
+  alt: Math.round(document.querySelector('#cu-gr svg').getBoundingClientRect().height),
+  cor: getComputedStyle(document.querySelector('#cu-gr path.gr-linha')).stroke }));
+check(g.svgs === 1 && g.linha && g.barras === 0 && g.cols === 7, 'UM gráfico de LINHA só com as pizzas (sem barras de faturamento/lucro), 7 dias');
+check(g.nums === '0,0,0,0,0,1,2', `pizzas de cada dia, dia sem venda = 0: ${g.nums}`);
+check(g.sigs.length === 7 && g.sigs[6] === hojeTxt && /^(DOM|SEG|TER|QUA|QUI|SEX|SÁB) \d\d\/\d\d$/.test(g.sigs[0]), `embaixo: sigla do dia + data (${g.sigs.join(' · ')})`);
+check(g.cor === 'rgb(37, 125, 224)', `linha azul (${g.cor})`);
+check(g.alt < 150, `compacto: o gráfico tem ${g.alt}px de altura no celular`);
 const lucroHoje = (t.match(/lucro R\$ (-?[\d.,]+)/) || [])[1];
 const ult = adm.locator('#cu-gr .gr-b').last();
 await ult.hover();
 await adm.waitForSelector('#cu-gr .gr-dica:not([hidden])');
 const dica = br(await adm.textContent('#cu-gr .gr-dica:not([hidden])'));
-check(/^\S{3}, \d\d\/\d\d\/\d{4}: 2 pizzas · R\$ 119,00 · lucro R\$ [\d.,]+$/.test(dica), `toque/mouse no dia mostra as 3 informações: "${dica}"`);
+check(dica === `${hojeTxt}: 2 pizzas`, `toque/mouse no dia: "${dica}"`);
+// tabela melhorada (sempre aberta): sigla + data, hoje em destaque, total no fim
+const tab = await adm.evaluate(() => ({ linhas: [...document.querySelectorAll('#cu-gr .gr-tab tbody tr')].map((tr) => tr.innerText.replace(/\s+/g, ' ').trim()),
+  total: document.querySelector('#cu-gr .gr-tab tfoot').innerText.replace(/\s+/g, ' ').trim(), hoje: document.querySelectorAll('#cu-gr .gr-hoje-lin').length }));
+check(tab.linhas.length === 7 && br(tab.linhas[0]).startsWith(`${hojeTxt} 2 R$ 119,00`) && tab.hoje === 1, `tabela "📋 Dia a dia": hoje em cima, em destaque (${br(tab.linhas[0])})`);
+check(br(tab.total).startsWith('Total 3 R$ 183,00'), `linha de Total no fim: ${br(tab.total)}`);
+// 👁️ esconder os valores
+await adm.click('#cu-gr [data-cu="grOlho"]');
+await adm.waitForFunction(() => document.querySelector('#cu-gr [data-cu="grOlho"]').textContent === '🙈');
+const esc1 = await adm.evaluate(() => /R\$[\s ]*\d/.test(document.getElementById('cu-gr').innerText));
+check(!esc1 && (await adm.textContent('#cu-gr')).includes('R$ •••'), '👁️ esconde todos os R$ (aparece "R$ •••"); as pizzas continuam');
+await adm.screenshot({ path: `${shots}/01b-escondido.png`, fullPage: true });
+await adm.click('#cu-gr [data-cu="grOlho"]');
+await adm.waitForFunction(() => /R\$[\s ]*\d/.test(document.getElementById('cu-gr').innerText));
+check(true, '🙈 de novo: os valores voltam');
 await adm.screenshot({ path: `${shots}/01-7dias.png`, fullPage: true });
 
 console.log('\n2) 30 dias e por mês: pega os pedidos antigos');
@@ -134,9 +155,8 @@ await adm.click('[data-cu="grPeriodo"][data-v="meses"]');
 await adm.waitForFunction(() => document.querySelector('#cu-gr .gr-resumo') && !document.querySelector('#cu-gr .gr-hoje'));
 t = br(await adm.textContent('#cu-gr'));
 check(/Pizzas\s*7\b/.test(t) && /Faturamento\s*R\$ 383,00/.test(t), 'por mês (tudo): 7 pizzas e R$ 383,00, desde o pedido de 40 dias atrás');
-await adm.click('#cu-gr .gr-tabela summary');
-const linhasTab = await adm.$$eval('#cu-gr .gr-tabela tr', (trs) => trs.length - 1);
-check(linhasTab >= 2, `"📋 Ver em tabela": ${linhasTab} meses`);
+const linhasTab = await adm.$$eval('#cu-gr .gr-tab tbody tr', (trs) => trs.length);
+check(linhasTab >= 2 && (await adm.textContent('#cu-gr .gr-tabela .gr-tit')).includes('Mês a mês'), `tabela "📋 Mês a mês": ${linhasTab} meses`);
 await adm.screenshot({ path: `${shots}/03-meses.png`, fullPage: true });
 
 console.log('\n3) Lucro igual ao do Balanço');
@@ -170,7 +190,11 @@ await adm.click('#tabela-clientes [data-sort="cad"]');
 await adm.waitForTimeout(200);
 const ordem = await adm.$$eval('#tabela-clientes tbody tr td:first-child b', (b) => b.map((x) => x.textContent));
 check(ordem[0] === 'Carla Nova', `ordenar por Cadastro (mais novo primeiro): ${ordem.join(', ')}`);
+const lay = await adm.evaluate(() => ({ max: getComputedStyle(document.querySelector('main.conteudo')).maxWidth, pos: getComputedStyle(document.querySelector('#tabela-clientes tbody td')).position }));
+check(lay.max === 'none' && lay.pos === 'sticky', `Clientes: tabela na largura toda da tela e o nome fica parado ao rolar para o lado (${lay.max}, ${lay.pos})`);
 await adm.screenshot({ path: `${shots}/04-clientes.png`, fullPage: true });
+await adm.evaluate(() => { document.querySelector('#v-clientes .tabela-wrap').scrollLeft = 400; });
+await adm.screenshot({ path: `${shots}/04b-clientes-rolado.png` });
 await adm.locator('#tabela-clientes tr', { hasText: 'Ana Antiga' }).click();
 await adm.waitForSelector('#modal:not([hidden])');
 check(br(await adm.textContent('#modal-corpo')).includes(`Cadastrou-se em ${fmt(dias(40))} às 19:00`), 'ficha do cliente: "📝 Cadastrou-se em … às …"');

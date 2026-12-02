@@ -866,12 +866,14 @@ mark.obs { background: rgba(59, 130, 246, 0.16); color: inherit; font-weight: 70
 .ed-total { margin-bottom: 8px; }
 .pc-editado { font-size: .85rem; font-weight: 700; color: var(--texto-2); margin: -2px 0 8px; }
 
-/* 📈 Gráficos (área de custos) — um gráfico só: faturamento (azul), lucro (verde, por dentro) e pizzas (número)
-   cores conferidas com o validador (claro e escuro, inclusive daltonismo) */
-:root { --gr-fat: #257de0; --gr-luc: #008a17; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --gr-fat: #338ced; --gr-luc: #0aac23; } }
-:root[data-theme='dark'] { --gr-fat: #338ced; --gr-luc: #0aac23; }
-.gr-filtros { margin-bottom: 10px; }
+/* 📈 Gráficos (área de custos) — gráfico de linha: pizzas vendidas por dia (azul, cor conferida com o validador
+   no claro e no escuro) + tabela dia a dia com faturamento e lucro */
+:root { --gr-linha: #257de0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --gr-linha: #338ced; } }
+:root[data-theme='dark'] { --gr-linha: #338ced; }
+.gr-filtros { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.gr-filtros .chips { margin: 0; }
+.gr-filtros .btn-olho { flex-shrink: 0; margin: 0; }
 .gr-cartao { padding: 12px 12px 6px; }
 .gr-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .gr-resumo div { display: flex; flex-direction: column; min-width: 0; }
@@ -879,24 +881,46 @@ mark.obs { background: rgba(59, 130, 246, 0.16); color: inherit; font-weight: 70
 .gr-resumo b { font-size: 1.02rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .gr-hoje { font-size: 0.85rem; color: var(--texto-2); margin: 6px 0 0; }
 .gr-hoje b { color: var(--texto); }
-.gr-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; font-weight: 700; color: var(--texto-2); margin: 10px 0 2px; }
-.gr-legenda span { display: inline-flex; align-items: center; gap: 5px; }
-.gr-legenda i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.gr-l-fat { background: var(--gr-fat); }
-.gr-l-luc { background: var(--gr-luc); width: 6px !important; }
+.gr-tit { font-size: 0.95rem; margin: 12px 0 0; }
+.gr-tabela .gr-tit { margin: 0 0 4px; }
 .gr-area { position: relative; }
 .gr-svg { width: 100%; height: auto; display: block; overflow: visible; }
-.gr-fat { fill: var(--gr-fat); }
-.gr-luc { fill: var(--gr-luc); stroke: var(--superficie); stroke-width: 1; paint-order: stroke; }
+.gr-linha { fill: none; stroke: var(--gr-linha); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gr-area-fill { fill: var(--gr-linha); opacity: 0.1; }
+.gr-pt { fill: var(--gr-linha); stroke: var(--superficie); stroke-width: 2; }
+.gr-pt-escondido { opacity: 0; }
+.gr-mira { stroke: var(--texto-2); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0; }
 .gr-b .gr-alvo { fill: transparent; }
-.gr-b:hover .gr-fat, .gr-b.on .gr-fat { opacity: 0.8; }
+.gr-b:hover .gr-mira, .gr-b.on .gr-mira, .gr-b:hover .gr-pt, .gr-b.on .gr-pt { opacity: 1; }
 .gr-b:focus { outline: none; }
 .gr-b:focus-visible .gr-alvo { stroke: var(--texto-2); stroke-width: 1; }
 .gr-zero { stroke: var(--texto-2); stroke-width: 1; }
 .gr-grade { stroke: var(--borda); stroke-width: 1; stroke-dasharray: 3 3; }
 .gr-x, .gr-y { fill: var(--texto-2); font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.gr-pz { fill: var(--texto); font-size: 8.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.gr-rot { fill: var(--texto); font-size: 9px; font-weight: 800; }
-.gr-dica { position: absolute; top: -8px; background: var(--texto); color: var(--superficie); font-size: 0.78rem; font-weight: 700; padding: 4px 8px; border-radius: 6px; max-width: 100%; pointer-events: none; z-index: 2; box-shadow: var(--sombra); }
-.gr-tabela summary { cursor: pointer; font-weight: 800; }
-.gr-tabela .tbl { margin-top: 8px; }
+.gr-x-sig { font-weight: 800; fill: var(--texto); }
+.gr-num { fill: var(--texto); font-size: 9.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gr-dica { position: absolute; top: -8px; background: var(--texto); color: var(--superficie); font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px; max-width: 100%; pointer-events: none; z-index: 2; box-shadow: var(--sombra); }
+/* tabela dia a dia */
+.gr-tabela { padding: 12px; }
+.gr-tab tbody tr:nth-child(even) td { background: var(--superficie-2); }
+table.res.gr-tab td:first-child { white-space: nowrap; }
+table.res.gr-tab { font-size: 0.86rem; }
+table.res.gr-tab td, table.res.gr-tab th { padding: 7px 4px; }
+table.res.gr-tab th { font-size: 0.68rem; }
+.gr-hoje-lin td:first-child { box-shadow: inset 3px 0 0 var(--gr-linha); padding-left: 7px; }
+.gr-filtros .chip { min-height: 36px; padding: 0 12px; }
+.gr-sig { display: inline-block; min-width: 2.5em; font-size: 0.74rem; color: var(--texto-2); }
+.gr-hoje-lin td { font-weight: 800; }
+.gr-hoje-lin small { color: var(--gr-linha); font-weight: 800; }
+.gr-zero-lin td { color: var(--texto-2); }
+.gr-tab tfoot td { font-weight: 900; border-top: 2px solid var(--texto-2); border-bottom: 0; }
+
+/* 👥 Clientes: a tabela usa a largura toda da tela; o nome (com etiquetas) quebra linha
+   e fica parado na esquerda quando a tabela rola para o lado no celular */
+.conteudo:has(> #v-clientes:not([hidden])) { max-width: none; }
+#tabela-clientes { min-width: 900px; }
+#tabela-clientes th:first-child, #tabela-clientes td:first-child { position: sticky; left: 0; z-index: 1; }
+#tabela-clientes td:first-child { white-space: normal; min-width: 180px; max-width: 260px; background: var(--superficie); }
+#tabela-clientes th:first-child { z-index: 2; }
+#tabela-clientes tbody tr:hover td:first-child { background: var(--superficie-2); }
+#tabela-clientes td:first-child .tag { margin-top: 3px; }
