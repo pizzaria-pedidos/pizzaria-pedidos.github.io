@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=41';
-import * as U from './utils.js?v=41';
-import * as N from './notas.js?v=41';
-import * as C from './contas.js?v=41';
+} from './firebase-config.js?v=42';
+import * as U from './utils.js?v=42';
+import * as N from './notas.js?v=42';
+import * as C from './contas.js?v=42';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -1637,7 +1637,7 @@ function desenharGraficos() {
       </div>
       ${hj ? `<p class="gr-hoje">Hoje: <b>${nPz(hj.pizzas)}</b> · ${brl(hj.fat)} · lucro ${brl(hj.lucro)}</p>` : ''}
       <h3 class="gr-tit">🍕 Pizzas vendidas por ${porMes ? 'mês' : 'dia'}</h3>
-      ${graficoLinha(lista, nPz)}
+      ${graficoLinha(lista, nPz, larguraGr())}
     </div>
     <div class="cartao gr-tabela">
       <h3 class="gr-tit">📋 ${porMes ? 'Mês a mês' : 'Dia a dia'}</h3>
@@ -1665,6 +1665,17 @@ function filtrosGr() {
   return `<div class="gr-filtros"><div class="chips">${PERIODOS.map(([k, t]) => `<button type="button" class="chip ${GR.periodo === k ? 'on' : ''}" data-cu="grPeriodo" data-v="${k}">${t}</button>`).join('')}</div>
     <button type="button" class="btn-olho" data-cu="grOlho" aria-pressed="${GR.ocultar}" title="${GR.ocultar ? 'Mostrar os valores (R$)' : 'Esconder os valores (R$)'}">${GR.ocultar ? '🙈' : '👁️'}</button></div>`;
 }
+/** largura disponível para o gráfico dentro do cartão (px) */
+function larguraGr() {
+  const el = $('#cu-gr');
+  return Math.max(260, Math.floor((el?.clientWidth || 360) - 26));
+}
+// virou o celular / mudou o tamanho da janela: redesenha na largura nova
+let grResize = null;
+addEventListener('resize', () => {
+  clearTimeout(grResize);
+  grResize = setTimeout(() => { if (aberto && TAB === 'graficos' && GR.ult) desenharGraficos(); }, 200);
+});
 /** número "redondo" no topo do eixo (pizzas: no mínimo 4) */
 function tetoRedondo(v) {
   if (v <= 4) return 4;
@@ -1675,9 +1686,11 @@ function tetoRedondo(v) {
  * 📈 Gráfico de linha: pizzas vendidas em cada dia (dia sem venda = 0).
  * Embaixo, a sigla do dia e a data (QUA 02/12). Tocar num ponto mostra o número.
  */
-function graficoLinha(lista, nPz) {
-  const W = 340, E = 22, D = 10, T = 16, BASE = 92;   // largura, margem do eixo, margem direita, topo, linha do zero
-  const H = BASE + 30;
+function graficoLinha(lista, nPz, W = 340) {
+  // W = largura de verdade da tela (em px): as letras ficam sempre do mesmo tamanho pequeno,
+  // e numa tela larga cabem mais dias com número (antes o desenho era esticado e a letra crescia junto)
+  const E = 20, D = 10, T = 14, BASE = 78;   // margem do eixo, margem direita, topo, linha do zero
+  const H = BASE + 26;
   const n = lista.length;
   const passo = (W - E - D) / Math.max(1, n - 1);
   const x = (i) => (n === 1 ? (E + W - D) / 2 : E + i * passo);
@@ -1687,8 +1700,8 @@ function graficoLinha(lista, nPz) {
   const pts = lista.map((b, i) => [x(i), y(b.pizzas)]);
   const linha = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
   const area = `${linha} L${pts[pts.length - 1][0].toFixed(1)},${BASE} L${pts[0][0].toFixed(1)},${BASE} Z`;
-  const poucos = n <= 14;                                   // poucos pontos: bolinha e número em cada dia
-  const cada = n <= 7 ? 1 : Math.ceil(n / 6);
+  const poucos = n === 1 || passo >= 20;                    // cabe: bolinha e número em cada dia
+  const cada = n === 1 ? 1 : Math.max(1, Math.ceil(30 / passo));   // datas embaixo: uma a cada ~30px
   const iMax = vals.indexOf(Math.max(...vals));
   const larg = n === 1 ? W - E - D : passo;
   const cols = lista.map((b, i) => {
@@ -1697,12 +1710,12 @@ function graficoLinha(lista, nPz) {
     const mostrarNum = poucos || i === iMax || i === n - 1;
     const rotulo = mostrarNum && (b.pizzas || poucos) ? `<text class="gr-num" x="${px}" y="${py - 7}" text-anchor="${i === 0 && !poucos ? 'start' : i === n - 1 && !poucos ? 'end' : 'middle'}">${b.pizzas}</text>` : '';
     const data = i % cada === 0 || i === n - 1
-      ? `<text class="gr-x" x="${px}" y="${BASE + 12}" text-anchor="middle"><tspan class="gr-x-sig" x="${px}">${esc(b.sig)}</tspan><tspan x="${px}" dy="10">${esc(b.dm)}</tspan></text>` : '';
+      ? `<text class="gr-x" x="${px}" y="${BASE + 10}" text-anchor="middle"><tspan class="gr-x-sig" x="${px}">${esc(b.sig)}</tspan><tspan x="${px}" dy="9">${esc(b.dm)}</tspan></text>` : '';
     return `<g class="gr-b" tabindex="0" data-dica="${esc(dica)}"><rect class="gr-alvo" x="${Math.max(0, px - larg / 2)}" y="0" width="${larg}" height="${BASE + 4}"/>
       <line class="gr-mira" x1="${px}" x2="${px}" y1="${T - 6}" y2="${BASE}"/>
       <circle class="gr-pt${poucos ? '' : ' gr-pt-escondido'}" cx="${px}" cy="${py}" r="4"/>${rotulo}<title>${esc(dica)}</title></g>${data}`;
   }).join('');
-  return `<div class="gr-area"><svg viewBox="0 0 ${W} ${H}" class="gr-svg" role="img" aria-label="Pizzas vendidas por ${GR.ult?.porMes ? 'mês' : 'dia'}">
+  return `<div class="gr-area"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="gr-svg" role="img" aria-label="Pizzas vendidas por ${GR.ult?.porMes ? 'mês' : 'dia'}">
       <line class="gr-grade" x1="${E}" x2="${W - D}" y1="${y(max)}" y2="${y(max)}"/><text class="gr-y" x="${E - 5}" y="${y(max) + 3}" text-anchor="end">${max}</text>
       <line class="gr-grade" x1="${E}" x2="${W - D}" y1="${y(max / 2)}" y2="${y(max / 2)}"/><text class="gr-y" x="${E - 5}" y="${y(max / 2) + 3}" text-anchor="end">${String(max / 2).replace('.', ',')}</text>
       <line class="gr-zero" x1="${E}" x2="${W - D}" y1="${BASE}" y2="${BASE}"/><text class="gr-y" x="${E - 5}" y="${BASE + 3}" text-anchor="end">0</text>

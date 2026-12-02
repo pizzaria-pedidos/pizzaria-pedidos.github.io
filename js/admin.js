@@ -4,14 +4,14 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=41';
+} from './firebase-config.js?v=42';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=41';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=41';
-import * as C from './contas.js?v=41';
+import * as U from './utils.js?v=42';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=42';
+import * as C from './contas.js?v=42';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);

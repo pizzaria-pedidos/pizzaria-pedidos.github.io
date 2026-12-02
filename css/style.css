@@ -884,7 +884,7 @@ mark.obs { background: rgba(59, 130, 246, 0.16); color: inherit; font-weight: 70
 .gr-tit { font-size: 0.95rem; margin: 12px 0 0; }
 .gr-tabela .gr-tit { margin: 0 0 4px; }
 .gr-area { position: relative; }
-.gr-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.gr-svg { width: 100%; max-width: 100%; height: auto; display: block; overflow: visible; }
 .gr-linha { fill: none; stroke: var(--gr-linha); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .gr-area-fill { fill: var(--gr-linha); opacity: 0.1; }
 .gr-pt { fill: var(--gr-linha); stroke: var(--superficie); stroke-width: 2; }
@@ -896,9 +896,9 @@ mark.obs { background: rgba(59, 130, 246, 0.16); color: inherit; font-weight: 70
 .gr-b:focus-visible .gr-alvo { stroke: var(--texto-2); stroke-width: 1; }
 .gr-zero { stroke: var(--texto-2); stroke-width: 1; }
 .gr-grade { stroke: var(--borda); stroke-width: 1; stroke-dasharray: 3 3; }
-.gr-x, .gr-y { fill: var(--texto-2); font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gr-x, .gr-y { fill: var(--texto-2); font-size: 7.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gr-x-sig { font-weight: 800; fill: var(--texto); }
-.gr-num { fill: var(--texto); font-size: 9.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gr-num { fill: var(--texto); font-size: 8.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .gr-dica { position: absolute; top: -8px; background: var(--texto); color: var(--superficie); font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px; max-width: 100%; pointer-events: none; z-index: 2; box-shadow: var(--sombra); }
 /* tabela dia a dia */
 .gr-tabela { padding: 12px; }

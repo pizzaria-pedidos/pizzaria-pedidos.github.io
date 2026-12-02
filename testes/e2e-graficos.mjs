@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=41';
+const V = 'v=42';
 const shots = path.join(DIR, 'shots-graficos');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -151,6 +151,18 @@ await adm.waitForFunction(() => document.querySelectorAll('#cu-gr .gr-b').length
 t = br(await adm.textContent('#cu-gr'));
 check(/Pizzas\s*6\b/.test(t) && /Faturamento\s*R\$ 333,00/.test(t), '30 dias: 6 pizzas e R$ 333,00 (inclui o pedido de 10 dias atrás)');
 await adm.screenshot({ path: `${shots}/02-30dias.png`, fullPage: true });
+const letra = () => adm.evaluate(() => ({ x: Math.round(document.querySelector('#cu-gr .gr-x-sig').getBoundingClientRect().height * 10) / 10, nums: document.querySelectorAll('#cu-gr .gr-num').length, svg: Math.round(document.querySelector('#cu-gr svg').getBoundingClientRect().height) }));
+const cel = await letra();
+// no computador (tela larga) a letra não pode crescer, e cabem os números de todos os 30 dias
+const vp = adm.viewportSize();
+await adm.setViewportSize({ width: 1280, height: 900 });
+await adm.waitForTimeout(600);
+const pc = await letra();
+check(pc.x <= cel.x + 0.5 && pc.x < 11, `letra do gráfico do mesmo tamanho pequeno no celular (${cel.x}px) e no computador (${pc.x}px)`);
+check(pc.nums === 30 && pc.svg < 130, `computador: número em todos os 30 dias e gráfico baixo (${pc.nums} números, ${pc.svg}px de altura)`);
+await adm.screenshot({ path: `${shots}/02b-30dias-computador.png` });
+await adm.setViewportSize(vp);
+await adm.waitForTimeout(600);
 await adm.click('[data-cu="grPeriodo"][data-v="meses"]');
 await adm.waitForFunction(() => document.querySelector('#cu-gr .gr-resumo') && !document.querySelector('#cu-gr .gr-hoje'));
 t = br(await adm.textContent('#cu-gr'));
