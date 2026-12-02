@@ -105,31 +105,35 @@ await pedir(dias(40), 1, { semBebida: true });              // 40 dias atrás: 1
 
 console.log('\n1) 🔒 → 📈 Gráficos (7 dias)');
 await adm.click('[data-cu="tab"][data-v="graficos"]');
-await adm.waitForSelector('#cu-gr .gr-tiles');
+await adm.waitForSelector('#cu-gr .gr-resumo');
 let t = br(await adm.textContent('#cu-gr'));
-check(t.includes('Hoje2 pizzasR$ 119,00') || t.includes('Hoje 2 pizzas R$ 119,00') || /Hoje\s*2 pizzas\s*R\$ 119,00/.test(t), 'quadro "Hoje": 2 pizzas · R$ 119,00 (o cancelado fica de fora)');
-check(/Pizzas no período\s*3/.test(t) && /Faturamento\s*R\$ 183,00/.test(t), '7 dias: 3 pizzas e R$ 183,00 (hoje + ontem)');
-check((await adm.$$('#cu-gr .gr-cartao')).length === 3 && (await adm.evaluate(() => document.querySelectorAll('#cu-gr .gr-cartao')[0].querySelectorAll('.gr-b').length)) === 7, '3 gráficos (pizzas, faturamento, lucro), 7 barras cada');
-const tit = await adm.$$eval('#cu-gr .gr-tit', (h) => h.map((x) => x.textContent).join(' | '));
-check(tit === '🍕 Pizzas vendidas | 💵 Faturamento | 💰 Lucro', `títulos: ${tit}`);
+check(/Hoje: 2 pizzas · R\$ 119,00 · lucro/.test(t), '"Hoje: 2 pizzas · R$ 119,00 · lucro …" (o cancelado fica de fora)');
+check(/Pizzas\s*3\b/.test(t) && /Faturamento\s*R\$ 183,00/.test(t), '7 dias: 3 pizzas e R$ 183,00 (hoje + ontem)');
+const g = await adm.evaluate(() => ({ svgs: document.querySelectorAll('#cu-gr svg').length, cols: document.querySelectorAll('#cu-gr .gr-b').length,
+  fat: document.querySelectorAll('#cu-gr .gr-fat').length, luc: document.querySelectorAll('#cu-gr .gr-luc').length,
+  pz: [...document.querySelectorAll('#cu-gr .gr-pz')].map((x) => x.textContent).join(','), alt: Math.round(document.querySelector('#cu-gr svg').getBoundingClientRect().height),
+  leg: document.querySelector('#cu-gr .gr-legenda').textContent }));
+check(g.svgs === 1 && g.cols === 7 && g.fat === 2 && g.luc === 2 && g.pz === '1,2', `UM gráfico só: 7 dias, faturamento + lucro nos 2 dias com venda, pizzas embaixo (${g.pz})`);
+check(g.leg.includes('Faturamento') && g.leg.includes('Lucro') && g.leg.includes('pizzas vendidas'), `legenda: ${g.leg}`);
+check(g.alt < 190, `compacto: o gráfico tem ${g.alt}px de altura no celular`);
 const lucroHoje = (t.match(/lucro R\$ (-?[\d.,]+)/) || [])[1];
-const ult = adm.locator('#cu-gr .gr-cartao').first().locator('.gr-b').last();
+const ult = adm.locator('#cu-gr .gr-b').last();
 await ult.hover();
 await adm.waitForSelector('#cu-gr .gr-dica:not([hidden])');
-const dica = await adm.textContent('#cu-gr .gr-dica:not([hidden])');
-check(/^\S{3}, \d\d\/\d\d\/\d{4}: 2 pizzas$/.test(dica), `toque/mouse na barra mostra o valor: "${dica}"`);
+const dica = br(await adm.textContent('#cu-gr .gr-dica:not([hidden])'));
+check(/^\S{3}, \d\d\/\d\d\/\d{4}: 2 pizzas · R\$ 119,00 · lucro R\$ [\d.,]+$/.test(dica), `toque/mouse no dia mostra as 3 informações: "${dica}"`);
 await adm.screenshot({ path: `${shots}/01-7dias.png`, fullPage: true });
 
 console.log('\n2) 30 dias e por mês: pega os pedidos antigos');
 await adm.click('[data-cu="grPeriodo"][data-v="30"]');
-await adm.waitForFunction(() => document.querySelectorAll('#cu-gr .gr-cartao')[0]?.querySelectorAll('.gr-b').length === 30);
+await adm.waitForFunction(() => document.querySelectorAll('#cu-gr .gr-b').length === 30);
 t = br(await adm.textContent('#cu-gr'));
-check(/Pizzas no período\s*6/.test(t) && /Faturamento\s*R\$ 333,00/.test(t), '30 dias: 6 pizzas e R$ 333,00 (inclui o pedido de 10 dias atrás)');
+check(/Pizzas\s*6\b/.test(t) && /Faturamento\s*R\$ 333,00/.test(t), '30 dias: 6 pizzas e R$ 333,00 (inclui o pedido de 10 dias atrás)');
 await adm.screenshot({ path: `${shots}/02-30dias.png`, fullPage: true });
 await adm.click('[data-cu="grPeriodo"][data-v="meses"]');
-await adm.waitForFunction(() => document.querySelector('#cu-gr .gr-tiles') && !document.querySelector('#cu-gr .gr-hoje'));
+await adm.waitForFunction(() => document.querySelector('#cu-gr .gr-resumo') && !document.querySelector('#cu-gr .gr-hoje'));
 t = br(await adm.textContent('#cu-gr'));
-check(/Pizzas no período\s*7/.test(t) && /Faturamento\s*R\$ 383,00/.test(t) && t.includes('por mês'), 'por mês (tudo): 7 pizzas e R$ 383,00, desde o pedido de 40 dias atrás');
+check(/Pizzas\s*7\b/.test(t) && /Faturamento\s*R\$ 383,00/.test(t), 'por mês (tudo): 7 pizzas e R$ 383,00, desde o pedido de 40 dias atrás');
 await adm.click('#cu-gr .gr-tabela summary');
 const linhasTab = await adm.$$eval('#cu-gr .gr-tabela tr', (trs) => trs.length - 1);
 check(linhasTab >= 2, `"📋 Ver em tabela": ${linhasTab} meses`);

@@ -1616,20 +1616,19 @@ async function carregarGraficos() {
   }
   const lista = [...baldes.values()].map((b) => ({ ...b, fat: U.round2(b.fat), lucro: U.round2(b.lucro) }));
   const tot = lista.reduce((t, b) => ({ pizzas: t.pizzas + b.pizzas, fat: t.fat + b.fat, lucro: t.lucro + b.lucro }), { pizzas: 0, fat: 0, lucro: 0 });
-  const n = lista.length || 1;
   const hj = porMes ? null : lista[lista.length - 1];
-  const fmtQ = (v) => String(v);
-  const media = (v, f) => f(porMes ? v / n : v / n);
+  const nPz = (v) => `${v} pizza${v === 1 ? '' : 's'}`;
   $('#cu-gr').innerHTML = `${filtrosGr()}
-    <div class="gr-tiles">
-      ${hj ? `<div class="gr-tile gr-hoje"><small>Hoje</small><b>${hj.pizzas} pizza${hj.pizzas === 1 ? '' : 's'}</b><span>${brl(hj.fat)} · lucro ${brl(hj.lucro)}</span></div>` : ''}
-      <div class="gr-tile"><small>🍕 Pizzas no período</small><b>${tot.pizzas}</b><span>média ${media(tot.pizzas, (v) => v.toFixed(1).replace('.', ','))} por ${porMes ? 'mês' : 'dia'}</span></div>
-      <div class="gr-tile"><small>💵 Faturamento</small><b>${brl(tot.fat)}</b><span>média ${media(tot.fat, brl)} por ${porMes ? 'mês' : 'dia'}</span></div>
-      <div class="gr-tile"><small>💰 Lucro</small><b class="${tot.lucro < 0 ? 'neg' : ''}">${brl(tot.lucro)}</b><span>média ${media(tot.lucro, brl)} por ${porMes ? 'mês' : 'dia'}</span></div>
+    <div class="cartao gr-cartao">
+      <div class="gr-resumo">
+        <div><small>🍕 Pizzas</small><b>${tot.pizzas}</b></div>
+        <div><small>💵 Faturamento</small><b>${brl(tot.fat)}</b></div>
+        <div><small>💰 Lucro</small><b class="${tot.lucro < 0 ? 'neg' : ''}">${brl(tot.lucro)}</b></div>
+      </div>
+      ${hj ? `<p class="gr-hoje">Hoje: <b>${nPz(hj.pizzas)}</b> · ${brl(hj.fat)} · lucro ${brl(hj.lucro)}</p>` : ''}
+      <div class="gr-legenda"><span><i class="gr-l-fat"></i>Faturamento</span><span><i class="gr-l-luc"></i>Lucro</span><span>🍕 nº = pizzas vendidas</span></div>
+      ${graficoUnico(lista, nPz)}
     </div>
-    ${graficoHTML('🍕 Pizzas vendidas', lista, 'pizzas', fmtQ, (v) => `${v} pizza${v === 1 ? '' : 's'}`)}
-    ${graficoHTML('💵 Faturamento', lista, 'fat', brlCurto, brl)}
-    ${graficoHTML('💰 Lucro', lista, 'lucro', brlCurto, brl)}
     <details class="cartao gr-tabela"><summary>📋 Ver em tabela</summary>
       <div class="tbl"><table class="res"><tr><th>${porMes ? 'Mês' : 'Dia'}</th><th class="num">Pizzas</th><th class="num">Faturamento</th><th class="num">Lucro</th></tr>
       ${[...lista].reverse().map((b) => `<tr><td>${esc(b.rotLongo)}</td><td class="num">${b.pizzas}</td><td class="num">${brl(b.fat)}</td><td class="num ${b.lucro < 0 ? 'neg' : ''}">${brl(b.lucro)}</td></tr>`).join('')}
@@ -1647,42 +1646,56 @@ function tetoRedondo(v) {
   const p10 = 10 ** Math.floor(Math.log10(v));
   return [1, 2, 2.5, 5, 10].map((m) => m * p10).find((x) => x >= v);
 }
-/** Gráfico de barras simples em SVG: uma série, uma escala, toque/mouse na barra mostra o valor */
-function graficoHTML(titulo, lista, campo, fmtEixo, fmtValor) {
-  const W = 340, H = 150, E = 44, T = 14, B = 22;   // largura, altura, margem esquerda (eixo), topo, base (datas)
-  const vals = lista.map((b) => b[campo]);
+/** caminho de uma barra com a ponta de fora arredondada (a base fica reta na linha do zero) */
+function barraPath(x, larg, y0, y1) {
+  const topo = Math.min(y0, y1), alt = Math.abs(y1 - y0), r = Math.min(3, larg / 2, alt);
+  return y1 <= y0
+    ? `M${x},${y0} V${topo + r} Q${x},${topo} ${x + r},${topo} H${x + larg - r} Q${x + larg},${topo} ${x + larg},${topo + r} V${y0} Z`
+    : `M${x},${y0} V${topo + alt - r} Q${x},${topo + alt} ${x + r},${topo + alt} H${x + larg - r} Q${x + larg},${topo + alt} ${x + larg},${topo + alt - r} V${y0} Z`;
+}
+/**
+ * Um gráfico só, compacto, com as 3 informações:
+ *  • barra azul = faturamento do dia; • barra verde, mais fina, por dentro = lucro (é uma parte do faturamento);
+ *  • número embaixo de cada barra = pizzas vendidas.
+ * Dinheiro numa escala só (R$); as pizzas não dividem eixo com o dinheiro: vão escritas.
+ */
+function graficoUnico(lista, nPz) {
+  const W = 340, E = 40, T = 12, BASE = 86;   // largura, margem do eixo, topo, linha do zero
+  const n = lista.length;
+  const passo = (W - E) / n;
+  const denso = passo < 14;                    // muitos dias: números das pizzas em 2 alturas, para não encostar
+  const yPz = BASE + 12, yPz2 = BASE + 21;
+  const H = (denso ? yPz2 : yPz) + 18;
+  const vals = lista.flatMap((b) => [b.fat, b.lucro]);
   const max = tetoRedondo(Math.max(0, ...vals)), min = Math.min(0, ...vals);
   const lo = min < 0 ? -tetoRedondo(-min) : 0;
+  // com prejuízo, a linha do zero sobe e sobra espaço embaixo dela
   const faixa = (max - lo) || 1;
-  const y = (v) => T + (H - T - B) * (1 - (v - lo) / faixa);
-  const passo = (W - E) / lista.length;
-  const larg = Math.max(2, Math.min(28, passo - 2));   // 2px de folga entre as barras
-  const i0 = vals.indexOf(Math.max(...vals));
-  // datas embaixo: poucas, para não amontoar
-  const cada = Math.ceil(lista.length / 6);
-  const barras = lista.map((b, i) => {
-    const v = b[campo], x = E + i * passo + (passo - larg) / 2;
-    const y0 = y(0), y1 = y(v), topo = Math.min(y0, y1), alt = Math.max(v ? 1.5 : 0, Math.abs(y1 - y0));
-    const r = Math.min(4, larg / 2, alt);
-    // ponta arredondada só do lado de fora (a base fica reta na linha do zero)
-    const d = v >= 0
-      ? `M${x},${y0} V${topo + r} Q${x},${topo} ${x + r},${topo} H${x + larg - r} Q${x + larg},${topo} ${x + larg},${topo + r} V${y0} Z`
-      : `M${x},${y0} V${topo + alt - r} Q${x},${topo + alt} ${x + r},${topo + alt} H${x + larg - r} Q${x + larg},${topo + alt} ${x + larg},${topo + alt - r} V${y0} Z`;
-    const dica = `${b.rotLongo}: ${fmtValor(v)}`;
-    return `<g class="gr-b" tabindex="0" data-dica="${esc(dica)}"><rect class="gr-alvo" x="${E + i * passo}" y="${T}" width="${passo}" height="${H - T - B}"/>
-      ${alt ? `<path class="gr-barra${v < 0 ? ' gr-neg' : ''}" d="${d}"/>` : ''}<title>${esc(dica)}</title></g>
-      ${i % cada === 0 || i === lista.length - 1 ? `<text class="gr-x" x="${E + i * passo + passo / 2}" y="${H - 6}" text-anchor="middle">${esc(b.rot)}</text>` : ''}`;
+  const y = (v) => T + (BASE - T) * (1 - (v - lo) / faixa);
+  const z = y(0);
+  const larg = Math.max(2, Math.min(26, passo - 2));         // 2px de folga entre os dias
+  const largL = Math.max(1.5, larg * 0.5);
+  const cada = Math.ceil(n / 6);
+  const i0 = lista.reduce((m, b, i) => (b.fat > lista[m].fat ? i : m), 0);
+  const cols = lista.map((b, i) => {
+    const xc = E + i * passo + passo / 2;
+    const dica = `${b.rotLongo}: ${nPz(b.pizzas)} · ${brl(b.fat)} · lucro ${brl(b.lucro)}`;
+    const fat = b.fat ? `<path class="gr-fat" d="${barraPath(xc - larg / 2, larg, z, Math.min(z - 1.5, y(b.fat)))}"/>` : '';
+    const luc = b.lucro ? `<path class="gr-luc" d="${barraPath(xc - largL / 2, largL, z, b.lucro > 0 ? Math.min(z - 1.5, y(b.lucro)) : Math.max(z + 1.5, y(b.lucro)))}"/>` : '';
+    const pz = b.pizzas ? `<text class="gr-pz" x="${xc}" y="${denso && i % 2 ? yPz2 : yPz}" text-anchor="middle">${b.pizzas}</text>` : '';
+    const data = i % cada === 0 || i === n - 1 ? `<text class="gr-x" x="${xc}" y="${H - 4}" text-anchor="middle">${esc(b.rot)}</text>` : '';
+    return `<g class="gr-b" tabindex="0" data-dica="${esc(dica)}"><rect class="gr-alvo" x="${E + i * passo}" y="0" width="${passo}" height="${H - 14}"/>${fat}${luc}${pz}<title>${esc(dica)}</title></g>${data}`;
   }).join('');
-  const maiorX = E + i0 * passo + passo / 2;
-  return `<div class="cartao gr-cartao"><h3 class="gr-tit">${titulo}</h3>
-    <div class="gr-area"><svg viewBox="0 0 ${W} ${H}" class="gr-svg" role="img" aria-label="${esc(titulo)} por ${GR.periodo === 'meses' ? 'mês' : 'dia'}">
-      ${max ? `<line class="gr-grade" x1="${E}" x2="${W}" y1="${y(max)}" y2="${y(max)}"/><text class="gr-y" x="${E - 6}" y="${y(max) + 4}" text-anchor="end">${esc(fmtEixo(max))}</text>` : ''}
-      ${lo ? `<line class="gr-grade" x1="${E}" x2="${W}" y1="${y(lo)}" y2="${y(lo)}"/><text class="gr-y" x="${E - 6}" y="${y(lo) + 4}" text-anchor="end">${esc(fmtEixo(lo))}</text>` : ''}
-      <text class="gr-y" x="${E - 6}" y="${y(0) + 4}" text-anchor="end">0</text>
-      ${barras}
-      <line class="gr-zero" x1="${E}" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>
-      ${vals[i0] > 0 ? `<text class="gr-rot" x="${Math.min(W - 4, Math.max(E + 4, maiorX))}" y="${y(vals[i0]) - 4}" text-anchor="${maiorX > W - 30 ? 'end' : maiorX < E + 30 ? 'start' : 'middle'}">${esc(fmtEixo(vals[i0]))}</text>` : ''}
-    </svg><div class="gr-dica" hidden></div></div></div>`;
+  const xm = E + i0 * passo + passo / 2;
+  return `<div class="gr-area"><svg viewBox="0 0 ${W} ${H}" class="gr-svg" role="img" aria-label="Pizzas vendidas, faturamento e lucro por ${GR.periodo === 'meses' ? 'mês' : 'dia'}">
+      ${max ? `<line class="gr-grade" x1="${E}" x2="${W}" y1="${y(max)}" y2="${y(max)}"/><text class="gr-y" x="${E - 5}" y="${y(max) + 3}" text-anchor="end">${esc(brlCurto(max))}</text>` : ''}
+      ${lo ? `<line class="gr-grade" x1="${E}" x2="${W}" y1="${y(lo)}" y2="${y(lo)}"/><text class="gr-y" x="${E - 5}" y="${y(lo) + 3}" text-anchor="end">${esc(brlCurto(lo))}</text>` : ''}
+      <text class="gr-y" x="${E - 5}" y="${z + 3}" text-anchor="end">0</text>
+      <text class="gr-y" x="${E - 5}" y="${yPz}" text-anchor="end">🍕</text>
+      ${cols}
+      <line class="gr-zero" x1="${E}" x2="${W}" y1="${z}" y2="${z}"/>
+      ${lista[i0].fat > 0 ? `<text class="gr-rot" x="${Math.min(W - 2, Math.max(E + 2, xm))}" y="${y(lista[i0].fat) - 3}" text-anchor="${xm > W - 28 ? 'end' : xm < E + 28 ? 'start' : 'middle'}">${esc(brlCurto(lista[i0].fat))}</text>` : ''}
+    </svg><div class="gr-dica" hidden></div></div>`;
 }
 // dica (tooltip): mouse por cima ou toque na barra
 function mostrarDica(g) {

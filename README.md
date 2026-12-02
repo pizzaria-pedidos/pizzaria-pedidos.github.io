@@ -237,8 +237,8 @@ Dica: salve o link como **mensagem rápida** no WhatsApp Business (ex.: `/cardap
 - **📈 Gráficos (🔒 cadeado → 📈 Gráficos):**
   1. Toque no cadeado, digite o PIN e escolha a aba **📈 Gráficos**.
   2. Escolha o período: **7 dias**, **30 dias** ou **Por mês (tudo)**, que pega todos os pedidos desde o primeiro.
-  3. No topo aparecem os quadros: **Hoje** (pizzas, faturamento e lucro do dia) e os totais do período, com a média por dia (ou por mês).
-  4. Embaixo há 3 gráficos de barras: **🍕 Pizzas vendidas**, **💵 Faturamento** e **💰 Lucro**. Toque numa barra para ver o dia e o valor.
+  3. No topo aparecem os totais do período (🍕 pizzas, 💵 faturamento e 💰 lucro) e a linha **Hoje**.
+  4. Embaixo há **um gráfico só**, compacto: a barra **azul** é o faturamento do dia, a barra **verde** mais fina por dentro é o lucro, e o **número embaixo** é a quantidade de pizzas vendidas. Toque num dia para ver as 3 informações.
   5. **📋 Ver em tabela** mostra os mesmos números, dia a dia (ou mês a mês).
   - Faturamento = o que os clientes pagaram (com entrega e taxa do cartão). Lucro = como no Balanço (venda dos produtos − custo). Cancelados ficam de fora. Cliente de conta 📒: as pizzas contam no dia do pedido, e o dinheiro, no dia em que a conta fecha.
 - **📝 Cadastro do cliente:** em **Clientes**, a coluna **Cadastro** mostra o dia e a hora em que a pessoa pôs o número e o nome e entrou no cardápio (mesmo que ainda não tenha pedido). Toque no título da coluna para ordenar. Cadastros antigos sem essa data mostram a data do primeiro pedido. A ficha do cliente mostra "📝 Cadastrou-se em … às …".

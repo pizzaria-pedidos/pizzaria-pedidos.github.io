@@ -866,30 +866,37 @@ mark.obs { background: rgba(59, 130, 246, 0.16); color: inherit; font-weight: 70
 .ed-total { margin-bottom: 8px; }
 .pc-editado { font-size: .85rem; font-weight: 700; color: var(--texto-2); margin: -2px 0 8px; }
 
-/* 📈 Gráficos (área de custos) — uma série por gráfico, cor validada para claro e escuro */
-:root { --gr-cor: #d63a26; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --gr-cor: #e4553a; } }
-:root[data-theme='dark'] { --gr-cor: #e4553a; }
-.gr-filtros { margin-bottom: 12px; }
-.gr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
-.gr-tile { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.gr-tile small { color: var(--texto-2); font-weight: 700; }
-.gr-tile b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.gr-tile span { color: var(--texto-2); font-size: 0.82rem; }
-.gr-hoje { border-color: var(--gr-cor); }
+/* 📈 Gráficos (área de custos) — um gráfico só: faturamento (azul), lucro (verde, por dentro) e pizzas (número)
+   cores conferidas com o validador (claro e escuro, inclusive daltonismo) */
+:root { --gr-fat: #257de0; --gr-luc: #008a17; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --gr-fat: #338ced; --gr-luc: #0aac23; } }
+:root[data-theme='dark'] { --gr-fat: #338ced; --gr-luc: #0aac23; }
+.gr-filtros { margin-bottom: 10px; }
 .gr-cartao { padding: 12px 12px 6px; }
-.gr-tit { font-size: 1rem; margin-bottom: 4px; }
+.gr-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gr-resumo div { display: flex; flex-direction: column; min-width: 0; }
+.gr-resumo small { color: var(--texto-2); font-weight: 700; font-size: 0.75rem; white-space: nowrap; }
+.gr-resumo b { font-size: 1.02rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gr-hoje { font-size: 0.85rem; color: var(--texto-2); margin: 6px 0 0; }
+.gr-hoje b { color: var(--texto); }
+.gr-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; font-weight: 700; color: var(--texto-2); margin: 10px 0 2px; }
+.gr-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.gr-legenda i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.gr-l-fat { background: var(--gr-fat); }
+.gr-l-luc { background: var(--gr-luc); width: 6px !important; }
 .gr-area { position: relative; }
 .gr-svg { width: 100%; height: auto; display: block; overflow: visible; }
-.gr-barra { fill: var(--gr-cor); }
+.gr-fat { fill: var(--gr-fat); }
+.gr-luc { fill: var(--gr-luc); stroke: var(--superficie); stroke-width: 1; paint-order: stroke; }
 .gr-b .gr-alvo { fill: transparent; }
-.gr-b:hover .gr-barra, .gr-b.on .gr-barra { opacity: 0.75; }
+.gr-b:hover .gr-fat, .gr-b.on .gr-fat { opacity: 0.8; }
 .gr-b:focus { outline: none; }
 .gr-b:focus-visible .gr-alvo { stroke: var(--texto-2); stroke-width: 1; }
 .gr-zero { stroke: var(--texto-2); stroke-width: 1; }
 .gr-grade { stroke: var(--borda); stroke-width: 1; stroke-dasharray: 3 3; }
-.gr-x, .gr-y { fill: var(--texto-2); font-size: 9.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.gr-rot { fill: var(--texto); font-size: 10px; font-weight: 800; }
-.gr-dica { position: absolute; top: -6px; background: var(--texto); color: var(--superficie); font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 2; box-shadow: var(--sombra); }
+.gr-x, .gr-y { fill: var(--texto-2); font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gr-pz { fill: var(--texto); font-size: 8.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gr-rot { fill: var(--texto); font-size: 9px; font-weight: 800; }
+.gr-dica { position: absolute; top: -8px; background: var(--texto); color: var(--superficie); font-size: 0.78rem; font-weight: 700; padding: 4px 8px; border-radius: 6px; max-width: 100%; pointer-events: none; z-index: 2; box-shadow: var(--sombra); }
 .gr-tabela summary { cursor: pointer; font-weight: 800; }
 .gr-tabela .tbl { margin-top: 8px; }
