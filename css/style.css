@@ -595,6 +595,13 @@ body.custo .subabas button.ativo { background: var(--primaria); border-color: va
 .cu-sep { border-top: 1px solid var(--borda); margin-top: 8px; font-size: 0.92rem; }
 .cu-disco { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding-top: 10px; }
 .cu-big { font-size: 1.9rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--primaria); }
+/* Balanço: custo (vermelho) e lucro (verde) do mesmo tamanho, um pouco menores, para bater o olho */
+.cu-big.cu-big-custo, .cu-big.cu-big-lucro { font-size: 1.7rem; }
+.cu-big.cu-big-custo { color: var(--erro); }
+.cu-disco:has(.cu-big-custo), .cu-disco:has(.cu-big-lucro) { flex-wrap: nowrap; }
+.cu-disco:has(.cu-big-custo) > span:first-child, .cu-disco:has(.cu-big-lucro) > span:first-child { flex: 1; min-width: 0; }
+.cu-big.cu-big-custo, .cu-big.cu-big-lucro { white-space: nowrap; }
+.cu-big.cu-big-lucro { color: var(--ok); }
 .cu-aviso { background: var(--aviso-fundo); color: var(--aviso); border-radius: var(--raio-peq); padding: 12px 14px; margin: 10px 0; font-size: 0.92rem; font-weight: 700; }
 .cu-info { background: var(--primaria-suave); color: var(--texto); }
 .cu-falta { color: var(--texto-2); font-size: 0.85rem; }

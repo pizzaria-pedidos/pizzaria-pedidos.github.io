@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=42';
+const V = 'v=43';
 const shots = path.join(DIR, 'shots-graficos');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -177,6 +177,11 @@ await adm.waitForSelector('#cu-bal .cli-card');
 const bal = br(await adm.textContent('#cu-bal'));
 const lucroBal = (bal.match(/Dinheiro do lucro\s*R\$ (-?[\d.,]+)/) || [])[1];
 check(lucroHoje && lucroHoje === lucroBal, `lucro de hoje no gráfico (R$ ${lucroHoje}) = Balanço (R$ ${lucroBal})`);
+const cl = await adm.evaluate(() => ['.cu-big-custo', '.cu-big-lucro'].map((s) => { const e = document.querySelector(`#cu-bal ${s}`); const c = getComputedStyle(e); return [e.textContent, c.fontSize, c.color]; }));
+check(cl[0][1] === cl[1][1] && parseFloat(cl[0][1]) < 30.4 && cl[0][2] === 'rgb(198, 40, 40)' && cl[1][2] === 'rgb(29, 143, 78)',
+  `Balanço: custo (${cl[0][0]}, ${cl[0][1]}, vermelho) e lucro (${cl[1][0]}, ${cl[1][1]}, verde), mesmo tamanho`);
+await adm.locator('#cu-bal .cu-disco').first().scrollIntoViewIfNeeded();
+await adm.screenshot({ path: `${shots}/05-balanco-cores.png` });
 
 console.log('\n4) Clientes: coluna "Cadastro"');
 await adm.click('[data-cu="sair"]');

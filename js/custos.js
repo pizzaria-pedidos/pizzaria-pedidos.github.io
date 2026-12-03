@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=42';
-import * as U from './utils.js?v=42';
-import * as N from './notas.js?v=42';
-import * as C from './contas.js?v=42';
+} from './firebase-config.js?v=43';
+import * as U from './utils.js?v=43';
+import * as N from './notas.js?v=43';
+import * as C from './contas.js?v=43';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -545,7 +545,7 @@ function tabelaItens(lista, rotuloUso) {
   return `${h}<button type="button" class="btn btn-sec btn-peq" data-cu="mAdd" style="margin-top:10px">+ Ingrediente</button></div>`;
 }
 const linhaRes = (txt, valor, cls = '') => `<div class="cu-item ${cls}"><span>${txt}</span><b>${valor}</b></div>`;
-const destaque = (txt, valor) => `<div class="cu-disco"><span>${txt}</span><span class="cu-big">${valor}</span></div>`;
+const destaque = (txt, valor, cls = '') => `<div class="cu-disco"><span>${txt}</span><span class="cu-big ${cls}">${valor}</span></div>`;
 const chips = (lista, sel, grupo, acao) => `<div class="chips">${lista.map((x) =>
   `<button type="button" class="chip ${x.id === sel ? 'on' : ''} ${temItens(grupo, x.id) ? '' : 'vazia'}" data-cu="${acao}" data-id="${esc(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
   <p class="cu-dica">Contorno tracejado = ainda não preenchido.</p>`;
@@ -1136,8 +1136,8 @@ function renderBalanco() {
       <button type="button" class="btn btn-sec btn-peq" data-cu="dia" data-d="1" ${hoje ? 'disabled' : ''} aria-label="Próximo dia">▶</button></div>
     <div class="cartao">
       ${linhaRes(`Vendido em produtos (${ps.length} pedido${ps.length === 1 ? '' : 's'}${fechs.length ? ` + ${fechs.length} conta${fechs.length === 1 ? '' : 's'} fechada${fechs.length === 1 ? '' : 's'}` : ''})`, brl(venda))}
-      ${linhaRes('💵 Dinheiro do <b>custo</b><small>separar para repor ingredientes e bebidas</small>', brl(custo))}
-      ${destaque('💰 Dinheiro do <b>lucro</b>', brl(venda - custo))}
+      ${destaque('💵 Dinheiro do <b>custo</b><small>separar para repor ingredientes e bebidas</small>', brl(custo), 'cu-big-custo')}
+      ${destaque('💰 Dinheiro do <b>lucro</b>', brl(venda - custo), venda - custo < 0 ? 'cu-big-custo' : 'cu-big-lucro')}
       ${taxas ? linhaRes('Taxas de entrega (à parte, fora do lucro)', brl(taxas), 'cu-sep') : ''}
       ${cartao ? linhaRes('💳 Taxas do cartão (à parte, fora do lucro)', brl(cartao), taxas ? '' : 'cu-sep') : ''}
     </div>
