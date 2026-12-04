@@ -24,7 +24,7 @@ export PLAYWRIGHT=/caminho/para/node_modules/playwright
 
 ## Rodar
 ```bash
-bash testes/rodar.sh original custos v4-novas grupos apagar fotos tempo som pronto nota ovo bebida ajuste bairros balcao sincronia painel conta editar cartao natal graficos
+bash testes/rodar.sh original custos v4-novas grupos apagar fotos tempo som pronto nota ovo bebida ajuste bairros balcao sincronia painel conta editar cartao natal graficos transporte
 ```
 
 Cada bateria roda com o banco limpo e mostra `RESULTADO: N ok, 0 falha(s)`. As falhas aparecem com ✘. Detalhes ficam em `testes/out-<bateria>.txt`, e as capturas de tela em `testes/shots-*/`.
@@ -48,6 +48,7 @@ Cada bateria roda com o banco limpo e mostra `RESULTADO: N ok, 0 falha(s)`. As f
 | cartao | 💳 taxa do cartão: campo em Ajustes, aviso e total no carrinho, mensagem do WhatsApp, card do painel, editar pedido mantém a taxa, Pix sem taxa, taxa vazia = sem aviso |
 | natal | 🎄 tema de Natal em 390 px, claro e escuro: enfeites nas 3 telas, nada duplica ao redesenhar, logo e fotos sem filtro, pisca-pisca não cobre o ← Voltar, mensagem do WhatsApp sem enfeite, sem o natal.js o site volta ao normal |
 | graficos | 📈 gráfico de linha só com as pizzas (sigla + data, dia sem venda = 0, linha azul), tabela dia a dia com total, 👁️ esconde R$, pedidos antigos (ontem, 10 e 40 dias) somados em 7/30 dias e por mês, cancelado fora, dica ao tocar na barra, lucro de hoje = Balanço; 📝 coluna Cadastro em Clientes (cliente novo sem pedido, antigo, sem data → 1º pedido), ordenar, ficha do cliente |
+| transporte | 🚗 transporte: gastos das idas (validação, data, observação, Enter), rateio pelos últimos 30 dias (cancelado e pedido antigo fora, ida de 35 dias "fora da conta"), atualiza sozinho com pedido novo, custo gravado do pedido com a linha 🚗, Balanço, aba Lucro, apagar gasto |
 | painel | 👁️ esconder valores (por aparelho), sabores grifados, WhatsApp Web na mesma aba no PC, nome e banco do Pix |
 | sincronia | custos salvos com o painel aberto em dois aparelhos (um não apaga o do outro), indicador "✓ Tudo salvo", sem internet |
 | balcao | 🏪 pedido no balcão: só com o login do painel, cliente com/sem WhatsApp, cadastro, fora do horário |

@@ -112,6 +112,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
   - **Como desligar depois do Natal:** no `index.html`, apague as **2 linhas marcadas com 🎄** (a do `css/natal.css` e a do `js/natal.js`). Pode deixar os 2 arquivos guardados para o ano que vem.
 - **Novidades de 02/12/2026:** **📈 Gráficos** na área do cadeado (pizzas vendidas, faturamento e lucro por dia ou por mês, inclusive pedidos antigos) e coluna **📝 Cadastro** em Clientes. Versão dos arquivos `?v=40`. Depois, a pedido do Eduardo, o gráfico virou **linha só com as pizzas**, a tabela ficou sempre aberta com total, ganhou o 👁️, e a tabela de Clientes passou a usar a largura toda (`?v=41`). Letra do gráfico menor e do mesmo tamanho no celular e no computador; numa tela larga aparecem os números de todos os dias (`?v=42`).
 - **03/12/2026:** no **Balanço**, o **💵 Dinheiro do custo** (vermelho) e o **💰 Dinheiro do lucro** (verde) ficaram do mesmo tamanho, um pouco menor que antes, para bater o olho. Lucro negativo (prejuízo) aparece em vermelho. Versão dos arquivos `?v=43`.
+- **Novidade de 04/12/2026: 🚗 Transporte.** Aba nova no cadeado para registrar cada ida ao fornecedor. O gasto é dividido entre as pizzas vendidas (rateio) e entra no custo de cada pizza sozinho. Versão dos arquivos `?v=44`.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -243,6 +244,12 @@ Dica: salve o link como **mensagem rápida** no WhatsApp Business (ex.: `/cardap
   5. Logo abaixo, a tabela **📋 Dia a dia** (ou Mês a mês): pizzas, faturamento e lucro de cada dia, hoje em cima e marcado, e a linha **Total** no fim.
   - Faturamento = o que os clientes pagaram (com entrega e taxa do cartão). Lucro = como no Balanço (venda dos produtos − custo). Cancelados ficam de fora. Cliente de conta 📒: as pizzas contam no dia do pedido, e o dinheiro, no dia em que a conta fecha.
 - **📝 Cadastro do cliente:** em **Clientes**, a coluna **Cadastro** mostra o dia e a hora em que a pessoa pôs o número e o nome e entrou no cardápio (mesmo que ainda não tenha pedido). Toque no título da coluna para ordenar. Cadastros antigos sem essa data mostram a data do primeiro pedido. A ficha do cliente mostra "📝 Cadastrou-se em … às …".
+- **🚗 Transporte (🔒 cadeado → 🚗 Transporte):**
+  1. A cada ida ao fornecedor, abra a aba **🚗 Transporte**, confira o **Dia da ida** (já vem hoje), digite **Quanto gastou** e, se quiser, uma **Observação** (ex.: "Uber até o Atacadão"). Toque em **➕ Registrar gasto**.
+  2. O sistema faz a conta sozinho: **tudo o que você gastou de transporte nos últimos 30 dias ÷ pizzas vendidas nos últimos 30 dias = transporte por pizza** (ex.: R$ 28,00 ÷ 4 pizzas = R$ 7,00 por pizza).
+  3. Cada pizza vendida a partir daí soma essa parcela no custo. No **Balanço**, o pedido mostra a linha **"🚗 Transporte (R$ 7,00 por pizza)"**, e o Dinheiro do custo já inclui o transporte. A aba **Lucro** também mostra o custo das pizzas com o transporte.
+  4. O valor por pizza se atualiza sozinho a cada gasto registrado e a cada pizza vendida. Gastos com mais de 30 dias saem da conta (ficam na lista como "fora da conta"). Cada pedido guarda o valor do dia em que foi feito.
+  5. Registrou errado? Toque no **✕** do gasto na lista **📋 Gastos registrados**.
 - **💳 Taxa do cartão:**
   1. Em **Ajustes → Entrega e pagamento**, preencha **💳 Taxa do cartão (R$)** (ex.: `1,00`) e toque em **Salvar**. Para não cobrar, deixe vazio.
   2. No site, quando o cliente escolhe **Cartão**, aparece embaixo: **“Obs.: pagamentos no cartão têm taxa de R$ 1,00.”** e no resumo a linha **Taxa do cartão**, já somada ao **Total** (ex.: pizza 30 + guaraná 10 = 40 → no cartão, 41).
@@ -418,5 +425,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=43` → `?v=44` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=44` → `?v=45` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

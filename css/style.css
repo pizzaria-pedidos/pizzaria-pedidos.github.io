@@ -931,3 +931,12 @@ table.res.gr-tab th { font-size: 0.68rem; }
 #tabela-clientes th:first-child { z-index: 2; }
 #tabela-clientes tbody tr:hover td:first-child { background: var(--superficie-2); }
 #tabela-clientes td:first-child .tag { margin-top: 3px; }
+
+/* 🚗 Transporte (área de custos) */
+.tr-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.tr-form .campo { margin-bottom: 10px; min-width: 0; }
+.tr-form .tr-obs, .tr-form .erro, .tr-form .btn { grid-column: 1 / -1; }
+.tr-form .erro:empty { display: none; }
+table.res.tr-tab td:first-child { white-space: nowrap; }
+table.res.tr-tab .tr-obs-td { display: block; white-space: normal; color: var(--texto-2); font-size: 0.82rem; font-weight: 600; }
+table.res.tr-tab small { color: var(--texto-2); }
