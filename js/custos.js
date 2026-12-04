@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=44';
-import * as U from './utils.js?v=44';
-import * as N from './notas.js?v=44';
-import * as C from './contas.js?v=44';
+} from './firebase-config.js?v=45';
+import * as U from './utils.js?v=45';
+import * as N from './notas.js?v=45';
+import * as C from './contas.js?v=45';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -52,6 +52,7 @@ function normCU(d) {
   c.apelidos = c.apelidos || {};          // o que a nota escreve → ingrediente (aprendido na conferência)
   c.lucroMinimo = c.lucroMinimo ?? '';
   c.transporte = c.transporte || {};      // 🚗 idas ao fornecedor: { id: { id, d, valor, obs, em } }
+  // c.transporteValor: R$ de transporte em cada pizza (vazio = padrão R$ 1,00, ver valorTr)
   if (migrar(c)) c._migrou = true;
   // a antiga caixinha "quantidade fixa" (v20–v24) vira quantidade própria na ½ e no ⅓
   const todas = [c.massa.itens, c.base.itens, ...['sabores', 'bordas', 'adicionais'].flatMap((g) => Object.values(c[g] || {}).map((x) => x.itens || []))];
@@ -408,99 +409,121 @@ function gravarAutomatico() {
   }, ctx.tratarErro));
 }
 // =====================================================================
-//  🚗 Transporte — idas ao fornecedor, rateadas entre as pizzas vendidas
-//  Conta: tudo o que foi gasto com transporte nos últimos 30 dias
-//         ÷ pizzas vendidas nos últimos 30 dias = R$ de transporte por pizza.
-//  Cada pedido que chega grava esse valor no custo (custosPedidos), como os ingredientes.
-//  Idas: CU.transporte = { id: { id, d:'AAAA-MM-DD', valor, obs, em } } (em custos/fichas).
-//  Leituras: os pedidos dos 29 dias anteriores são lidos 1 vez por dia;
-//  as pizzas de hoje vêm da escuta que já existe (gravarAutomatico).
+//  🚗 Transporte — valor fixo por pizza (escolha do Eduardo, 05/12/2026)
+//  • Cada pizza vendida leva um valor fixo de transporte no custo (CU.transporteValor; padrão R$ 1,00).
+//    O valor do momento fica gravado no custo do pedido (custosPedidos), como os ingredientes.
+//  • As idas ao fornecedor são registradas na aba (CU.transporte = { id: { id, d:'AAAA-MM-DD', valor, obs, em } }).
+//  • A aba mostra, mês a mês: quanto gastou × quanto as pizzas já separaram. O que faltar
+//    saiu do lucro (normal no começo, com poucas vendas); se sobrar, fica guardado para as próximas idas.
+//  (A 1ª versão, de 04/12, dividia os gastos dos últimos 30 dias pelas pizzas desses dias; com poucas
+//   vendas o valor por pizza ficava alto demais e o Balanço do dia distorcia. Não voltar a ela.)
 // =====================================================================
-const JANELA_TR = 30;
-export const TRANSP = { porPizza: 0, total: 0, pizzas: 0, pizzasAntes: 0, pizzasHoje: 0, viagens: 0, desde: '', pronto: false, base: null };
-const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function inicioJanelaTr() {
-  const h = inicioDia(new Date());
-  return new Date(h.getFullYear(), h.getMonth(), h.getDate() - (JANELA_TR - 1));
-}
+const VALOR_TR_PADRAO = 1;
+export const TRANSP = { porPizza: 0, pronto: false, pizzasHoje: 0, resumo: null };
+const valorTr = () => (CU.transporteValor === '' || CU.transporteValor == null ? VALOR_TR_PADRAO : Math.max(0, U.round2(num(CU.transporteValor))));
 const pizzasDoPedido = (p) => (p.status === 'cancelado' ? 0 : (p.itens || []).filter((it) => it.tipo === 'pizza').reduce((t, it) => t + (it.qtd || 1), 0));
-const viagensNaConta = () => {
-  const ini = isoDe(inicioJanelaTr()), hoje = hojeISO();
-  return Object.values(CU.transporte || {}).filter((v) => v.d >= ini && v.d <= hoje && num(v.valor) > 0);
-};
-/** refaz a conta com o que já se sabe (sem ler o banco) */
-function contaTransporte() {
-  const vs = viagensNaConta();
-  TRANSP.total = U.round2(vs.reduce((t, v) => t + num(v.valor), 0));
-  TRANSP.viagens = vs.length;
-  TRANSP.desde = isoDe(inicioJanelaTr());
-  TRANSP.pizzas = TRANSP.pizzasAntes + TRANSP.pizzasHoje;
-  TRANSP.porPizza = TRANSP.total > 0 && TRANSP.pizzas > 0 ? U.round2(TRANSP.total / TRANSP.pizzas) : 0;
-}
-let trLendo = null;
-/** Atualiza o valor por pizza. Lê os dias anteriores do banco no máximo 1 vez por dia. */
-async function atualizarTransporte() {
+const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function contaTransporte() { TRANSP.porPizza = valorTr(); }
+function atualizarTransporte() {
   if (!carregado) return;
-  const hoje = hojeISO();
-  if (TRANSP.base === hoje) { contaTransporte(); TRANSP.pronto = true; aoMudarTransporte(); return; }
-  if (trLendo) return trLendo;
-  TRANSP.pronto = false;
-  trLendo = (async () => {
-    try {
-      const snap = await getDocs(query(collection(db, 'pedidos'),
-        where('criadoEm', '>=', Timestamp.fromDate(inicioJanelaTr())), where('criadoEm', '<', Timestamp.fromDate(inicioDia(new Date())))));
-      TRANSP.pizzasAntes = snap.docs.reduce((t, d) => t + pizzasDoPedido(d.data()), 0);
-      TRANSP.base = hoje;
-    } catch (e) { ctx.tratarErro(e); TRANSP.pizzasAntes = 0; }
-    contaTransporte();
-    TRANSP.pronto = true;
-    trLendo = null;
-    aoMudarTransporte();
-  })();
-  return trLendo;
+  contaTransporte();
+  TRANSP.pronto = true;
+  aoMudarTransporte();
 }
 let trAvisar = () => {};
 function aoMudarTransporte() {
   trAvisar();
   if (!aberto || digitando()) return;
-  if (TAB === 'transporte' || TAB === 'lucro') render();
-  else if (TAB === 'balanco') renderBalanco();
+  if (TAB === 'lucro') render();
 }
-/** custo de transporte de um pedido (as pizzas dele × valor por pizza de agora) */
+/** custo de transporte de um pedido (pizzas × valor por pizza de agora) */
 function linhaTransporte(p) {
   const n = (p.itens || []).filter((it) => it.tipo === 'pizza').reduce((t, it) => t + (it.qtd || 1), 0);
   if (!n || !(TRANSP.porPizza > 0)) return null;
   return { desc: `🚗 Transporte (${brl(TRANSP.porPizza)} por pizza)`, qtd: n, venda: 0, custo: TRANSP.porPizza * n, aviso: '' };
 }
 
+// ---------- resumo mês a mês: gastou × separado nas pizzas ----------
+const MESES_TR = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+let trVez = 0;
+async function carregarResumoTr() {
+  const vez = ++trVez;
+  const hoje = new Date();
+  const mesesTr = Object.values(CU.transporte || {}).map((v) => v.d.slice(0, 7));
+  const atual = isoDe(hoje).slice(0, 7);
+  // do mês da 1ª ida (no máximo 6 meses para trás) até o mês atual
+  const lim = new Date(hoje.getFullYear(), hoje.getMonth() - 5, 1);
+  let ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  for (const m of mesesTr) { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1); if (d < ini) ini = d; }
+  if (ini < lim) ini = lim;
+  try {
+    const [sp, sc] = await Promise.all([
+      getDocs(query(collection(db, 'pedidos'), where('criadoEm', '>=', Timestamp.fromDate(ini)))),
+      getDocs(query(collection(db, 'custosPedidos'), where('data', '>=', Timestamp.fromDate(ini)))),
+    ]);
+    if (vez !== trVez) return;
+    const meses = new Map();
+    for (let d = new Date(ini); d <= hoje; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+      meses.set(isoDe(d).slice(0, 7), { k: isoDe(d).slice(0, 7), nome: `${MESES_TR[d.getMonth()]} de ${d.getFullYear()}`, gasto: 0, idas: 0, separado: 0, pizzas: 0 });
+    }
+    for (const v of Object.values(CU.transporte || {})) { const m = meses.get(v.d.slice(0, 7)); if (m) { m.gasto += num(v.valor); m.idas++; } }
+    for (const d of sp.docs) { const p = d.data(); const dt = U.toDate(p.criadoEm); const m = dt && meses.get(isoDe(dt).slice(0, 7)); if (m) m.pizzas += pizzasDoPedido(p); }
+    for (const d of sc.docs) {
+      const c = d.data(); const dt = U.toDate(c.data); const m = dt && meses.get(isoDe(dt).slice(0, 7));
+      if (m) m.separado += (c.linhas || []).filter((l) => String(l.desc || '').startsWith('🚗')).reduce((t, l) => t + (l.custo || 0), 0);
+    }
+    TRANSP.resumo = [...meses.values()].reverse().map((m) => ({ ...m, gasto: U.round2(m.gasto), separado: U.round2(m.separado), atual: m.k === atual }));
+  } catch (e) { ctx.tratarErro(e); TRANSP.resumo = null; }
+  const el = $('#tr-resumo');
+  if (el && vez === trVez) el.innerHTML = resumoTrHTML();
+}
+function resumoTrHTML() {
+  const R = TRANSP.resumo;
+  if (!R) return '<p class="erro">Não foi possível carregar o resumo. Confira a internet e abra a aba de novo.</p>';
+  const m = R[0];
+  const dif = U.round2(m.separado - m.gasto);
+  const cobre = m.pizzas > 0 && m.gasto > 0 ? brl(U.round2(m.gasto / m.pizzas)) : null;
+  const ant = R.slice(1).filter((x) => x.gasto || x.separado);
+  return `<div class="cartao">
+    <h3 class="gr-tit" style="margin:0 0 6px">📅 ${esc(m.nome[0].toUpperCase() + m.nome.slice(1))}</h3>
+    ${linhaRes(`💸 Gastou com transporte<small>${m.idas} ida${m.idas === 1 ? '' : 's'} ao fornecedor</small>`, brl(m.gasto))}
+    ${linhaRes(`🍕 Separado nas pizzas<small>${m.pizzas} pizza${m.pizzas === 1 ? '' : 's'} vendida${m.pizzas === 1 ? '' : 's'} no mês</small>`, brl(m.separado))}
+    ${m.gasto || m.separado ? (dif < 0
+      ? destaque('💰 Saiu do seu lucro<small>o que as pizzas ainda não cobriram</small>', brl(-dif), 'cu-big-custo')
+      : destaque(`✅ ${dif > 0 ? 'Sobrou' : 'Coberto'}<small>${dif > 0 ? 'fica guardado para as próximas idas' : 'as pizzas pagaram o transporte'}</small>`, brl(dif), 'cu-big-lucro')) : ''}
+    ${cobre ? p(`💡 Para as pizzas deste mês cobrirem todo o transporte, seriam <b>${cobre}</b> por pizza (hoje: ${brl(valorTr())}). Com mais vendas, esse número cai.`) : ''}
+    ${ant.length ? `<div class="tbl"><table class="res tr-meses"><thead><tr><th>Mês</th><th class="num">Gastou</th><th class="num">Separado</th><th class="num">Do lucro</th></tr></thead><tbody>
+      ${ant.map((x) => { const d = U.round2(x.separado - x.gasto); return `<tr><td>${esc(x.nome)}</td><td class="num">${brl(x.gasto)}</td><td class="num">${brl(x.separado)}</td><td class="num ${d < 0 ? 'neg' : 'okc'}">${d < 0 ? brl(-d) : `sobrou ${brl(d)}`}</td></tr>`; }).join('')}
+    </tbody></table></div>` : ''}
+  </div>`;
+}
+
 function viewTransporte() {
-  const ini = isoDe(inicioJanelaTr()), hoje = hojeISO();
+  const hoje = hojeISO();
   const vs = Object.values(CU.transporte || {}).sort((a, b) => b.d.localeCompare(a.d) || (b.em || 0) - (a.em || 0));
   const dataBR = (iso) => { const [a, m, d] = iso.split('-'); const dt = new Date(Number(a), Number(m) - 1, Number(d)); return `<b class="gr-sig">${['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'][dt.getDay()]}</b> ${d}/${m}/${a}`; };
-  const t = TRANSP;
   return `<h2 class="cu-h2">🚗 Transporte</h2>
-  ${p('Registre aqui o que você gasta em cada ida ao fornecedor. O sistema divide esse gasto entre as pizzas vendidas e soma a parcela no custo de cada pizza, sozinho.')}
+  ${p('Cada pizza vendida leva um valor fixo de transporte no custo. Registre aqui cada ida ao fornecedor: a tela mostra quanto você gastou e quanto as pizzas já separaram. O que faltar sai do lucro.')}
   <div class="cartao">
+    <label class="campo" style="margin:0"><span>🍕 Transporte em cada pizza (R$)</span>
+      <input class="input" id="tr-pp" inputmode="decimal" maxlength="8" value="${String(valorTr().toFixed(2)).replace('.', ',')}" style="max-width:160px"></label>
+    <small class="cu-dica" style="display:block;margin-top:6px">Entra no custo de cada pizza no Balanço. Mudou o valor? Vale para os pedidos daqui para frente. Use 0 para não cobrar.</small>
+  </div>
+  <div class="cartao">
+    <h3 class="gr-tit" style="margin:0 0 6px">➕ Registrar ida ao fornecedor</h3>
     <form id="tr-form" class="tr-form" novalidate>
       <label class="campo"><span>Dia da ida</span><input class="input" type="date" id="tr-data" value="${hoje}" max="${hoje}"></label>
-      <label class="campo"><span>Quanto gastou (R$)</span><input class="input" id="tr-valor" inputmode="decimal" placeholder="Ex.: 25,00" maxlength="10"></label>
+      <label class="campo"><span>Quanto gastou (R$)</span><input class="input" id="tr-valor" inputmode="decimal" placeholder="Ex.: 30,00" maxlength="10"></label>
       <label class="campo tr-obs"><span>Observação <small class="opcional">(opcional)</small></span><input class="input" id="tr-obs" maxlength="60" placeholder="Ex.: Uber até o Atacadão"></label>
       <p class="erro" id="tr-erro" role="alert"></p>
       <button type="submit" class="btn btn-primario" id="tr-ok">➕ Registrar gasto</button>
     </form>
   </div>
-  <div class="cartao">
-    ${destaque('🚗 Transporte por pizza<small>soma no custo de cada pizza vendida</small>', t.pronto ? (t.porPizza > 0 ? brl(t.porPizza) : 'R$ 0,00') : '…', 'cu-big-custo')}
-    ${linhaRes(`Gasto com transporte nos últimos ${JANELA_TR} dias<small>${t.viagens} ida${t.viagens === 1 ? '' : 's'} desde ${ini.split('-').reverse().join('/')}</small>`, brl(t.total))}
-    ${linhaRes(`Pizzas vendidas nos últimos ${JANELA_TR} dias`, t.pronto ? String(t.pizzas) : '…')}
-    ${p(t.total > 0 && !t.pizzas && t.pronto
-      ? 'Ainda não há pizzas vendidas nos últimos 30 dias para dividir o gasto. Assim que vender, a conta é feita.'
-      : `Conta: ${brl(t.total)} ÷ ${t.pizzas} pizza${t.pizzas === 1 ? '' : 's'} = <b>${brl(t.porPizza)}</b> por pizza. O valor se atualiza sozinho a cada gasto registrado e a cada pizza vendida. Gastos com mais de ${JANELA_TR} dias saem da conta. Cada pedido guarda o valor do dia em que foi feito (aparece no Balanço como “🚗 Transporte”).`)}
-  </div>
+  <div id="tr-resumo"><span class="sk sk-card"></span></div>
   <div class="cartao">
     <h3 class="gr-tit" style="margin:0 0 4px">📋 Gastos registrados</h3>
     ${vs.length ? `<div class="tbl"><table class="res tr-tab"><thead><tr><th>Dia</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-      ${vs.map((v) => `<tr class="${v.d < ini ? 'gr-zero-lin' : ''}"><td>${dataBR(v.d)}${v.d < ini ? ' <small>(fora da conta)</small>' : ''}${v.obs ? `<small class="tr-obs-td">${esc(v.obs)}</small>` : ''}</td><td class="num">${brl(num(v.valor))}</td>
+      ${vs.map((v) => `<tr><td>${dataBR(v.d)}${v.obs ? `<small class="tr-obs-td">${esc(v.obs)}</small>` : ''}</td><td class="num">${brl(num(v.valor))}</td>
         <td><button type="button" class="hist-x" data-cu="trDel" data-id="${esc(v.id)}" title="Apagar este gasto" aria-label="Apagar este gasto">✕</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio" style="padding:12px 0">Nenhum gasto registrado ainda.</p>'}
   </div>`;
@@ -509,14 +532,13 @@ function registrarTransporte() {
   const d = $('#tr-data')?.value || hojeISO();
   const valor = U.round2(num($('#tr-valor')?.value));
   const erro = $('#tr-erro');
-  if (!(valor > 0)) { erro.textContent = 'Digite quanto gastou. Ex.: 25,00'; $('#tr-valor').focus(); return; }
+  if (!(valor > 0)) { erro.textContent = 'Digite quanto gastou. Ex.: 30,00'; $('#tr-valor').focus(); return; }
   if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > hojeISO()) { erro.textContent = 'Escolha o dia da ida (hoje ou um dia que já passou).'; return; }
   const id = uid();
   CU.transporte[id] = { id, d, valor, obs: ($('#tr-obs')?.value || '').trim().slice(0, 60), em: Date.now() };
   salvar();
   U.toast(`Gasto de ${brl(valor)} registrado 🚗`);
   render();
-  atualizarTransporte();
 }
 function apagarTransporte(id) {
   const v = CU.transporte[id];
@@ -524,8 +546,17 @@ function apagarTransporte(id) {
   delete CU.transporte[id];
   salvar();
   render();
-  atualizarTransporte();
 }
+function mudarValorTr(txt) {
+  const v = U.round2(num(txt));
+  if (!(v >= 0) || v > 100) { U.toast('Valor inválido.', 'erro-t'); return; }
+  if (v === valorTr()) return;
+  CU.transporteValor = v;
+  salvar();
+  contaTransporte();
+  U.toast(v > 0 ? `Transporte: ${brl(v)} por pizza, a partir dos próximos pedidos 🚗` : 'Transporte por pizza desligado');
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'tr-pp') mudarValorTr(e.target.value); });
 document.addEventListener('submit', (e) => { if (e.target.id === 'tr-form') { e.preventDefault(); registrarTransporte(); } });
 
 setInterval(() => {
@@ -624,6 +655,7 @@ function render() {
   if (TAB === 'balanco') ouvirBalanco();
   if (TAB === 'contas') ouvirContasPedidos();
   if (TAB === 'graficos') carregarGraficos();
+  if (TAB === 'transporte') carregarResumoTr();
   statusSalvo();
 }
 function corpo() {

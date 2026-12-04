@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=44';
+const V = 'v=45';
 const shots = path.join(DIR, 'shots-transporte');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -84,91 +84,88 @@ const fb = (fn, arg) => adm.evaluate(async ({ V, fn, arg }) => {
 const br = (t) => String(t || '').replace(/ /g, ' ').replace(/\s+/g, ' ');
 const dias = (n, h = 20) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, 0, 0, 0); return d.getTime(); };
 const iso = (n) => { const d = new Date(dias(n)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pedir = (ms, pizzas, extra = {}) => fb(`
   const it = { produtoId: 'pizza-grande', nome: 'Pizza Grande 35cm', tipo: 'pizza', tamanho: 'Grande', sabores: [{ id: 'calabresa', nome: 'Calabresa', preco: 50 }], borda: null, adicionais: [], obs: '', qtd: arg.pizzas, precoUnit: 50, total: 50 * arg.pizzas };
   const r = await m.addDoc(m.collection(m.db, 'pedidos'), { numero: 1, clienteTel: '5571933330000', clienteNome: 'Ana Teste', itens: [it], tipo: 'retirada', endereco: null, pagamento: 'pix', troco: null, subtotal: 50 * arg.pizzas, taxaEntrega: 0, total: 50 * arg.pizzas, status: 'concluido', criadoEm: arg.ms ? m.Timestamp.fromMillis(arg.ms) : m.serverTimestamp(), ...arg.extra });
   return r.id;`, { ms, pizzas, extra });
-const fichasTr = () => fb(`return (await m.getDoc(m.doc(m.db, 'custos', 'fichas'))).data().transporte || {};`);
-const custoPed = (id) => fb(`const s = await m.getDoc(m.doc(m.db, 'custosPedidos', arg)); return s.exists() ? s.data() : null;`, id);
+const custoPed = async (id) => { for (let i = 0; i < 25; i++) { const c = await fb(`const s = await m.getDoc(m.doc(m.db, 'custosPedidos', arg)); return s.exists() ? s.data() : null;`, id); if (c) return c; await adm.waitForTimeout(400); } return null; };
 const caixa = async () => br(await adm.textContent('#cu-corpo'));
-const valorPorPizza = async () => (br(await adm.textContent('#cu-corpo .cu-big')) || '').trim();
+const abrirAba = async () => { await adm.click('[data-cu="tab"][data-v="balanco"]'); await adm.click('[data-cu="tab"][data-v="transporte"]'); await adm.waitForSelector('#tr-resumo .cartao'); };
 
-// pedidos antigos: 10 dias (3 pizzas), 2 dias (1 pizza), cancelado (fora), 40 dias (fora dos 30 dias)
-await pedir(dias(10), 3);
-await pedir(dias(2), 1);
-await pedir(dias(3), 2, { status: 'cancelado' });
-await pedir(dias(40), 5);
-// recarrega o painel para os pedidos antigos entrarem na conta do dia
-await adm.reload();
-await adm.waitForSelector('#painel:not([hidden])');
-await adm.click('#btn-cadeado');
-await adm.fill('#cu-pin', '1234');
-await adm.click('#modal-rodape button[type="submit"]');
-await adm.waitForSelector('#v-custos:not([hidden])');
-
-console.log('\n1) Aba 🚗 Transporte');
+console.log('\n1) Aba 🚗 Transporte: valor fixo por pizza');
 await adm.click('[data-cu="tab"][data-v="transporte"]');
-await adm.waitForSelector('#tr-form');
-await adm.waitForFunction(() => /Pizzas vendidas nos últimos 30 dias\s*4/.test(document.getElementById('cu-corpo').textContent));
-let t = await caixa();
-check(t.includes('Nenhum gasto registrado') && (await valorPorPizza()) === 'R$ 0,00', 'sem gastos: R$ 0,00 por pizza; 4 pizzas nos últimos 30 dias (cancelado e pedido de 40 dias ficam de fora)');
-check(await adm.inputValue('#tr-data') === iso(0), 'dia da ida já vem com a data de hoje');
+await adm.waitForSelector('#tr-resumo .cartao');
+check(await adm.inputValue('#tr-pp') === '1,00', 'começa com R$ 1,00 de transporte em cada pizza');
+check(await adm.inputValue('#tr-data') === iso(0) && (await caixa()).includes('Nenhum gasto registrado'), 'dia da ida já vem com hoje; nenhum gasto ainda');
 
-console.log('\n2) Registrar gastos');
+console.log('\n2) Registrar a ida de hoje (R$ 30)');
 await adm.click('#tr-ok');
 check((await adm.textContent('#tr-erro')).includes('quanto gastou'), 'sem valor: pede o valor');
-await adm.fill('#tr-valor', '20,00');
+await adm.fill('#tr-valor', '30,00');
 await adm.fill('#tr-obs', 'Uber até o Atacadão');
-await adm.click('#tr-ok');
-await adm.waitForFunction(() => document.querySelector('#cu-corpo .cu-big')?.textContent.replace(/\s/g, ' ').includes('5,00'));
-t = await caixa();
-check((await valorPorPizza()) === 'R$ 5,00' && t.includes('R$ 20,00 ÷ 4 pizzas = R$ 5,00 por pizza'), 'gasto de R$ 20,00 ÷ 4 pizzas = R$ 5,00 por pizza');
-check(t.includes('Uber até o Atacadão'), 'aparece na lista com a observação');
-// ida antiga (35 dias) fica fora da conta; ida de 5 dias atrás entra
-await adm.fill('#tr-data', iso(35));
-await adm.fill('#tr-valor', '12');
-await adm.click('#tr-ok');
-await adm.waitForFunction(() => document.getElementById('cu-corpo').textContent.includes('fora da conta'));
-await adm.fill('#tr-data', iso(5));
-await adm.fill('#tr-valor', '8');
-await adm.press('#tr-valor', 'Enter');   // Enter também registra
-await adm.waitForFunction(() => document.querySelector('#cu-corpo .cu-big')?.textContent.includes('7,00'));
-t = await caixa();
-check((await valorPorPizza()) === 'R$ 7,00' && t.includes('R$ 28,00 ÷ 4 pizzas'), 'R$ 20 + R$ 8 (a de 35 dias fica fora) = R$ 28 ÷ 4 = R$ 7,00 por pizza');
-check((await adm.$$('#cu-corpo .tr-tab tbody tr')).length === 3 && t.includes('(fora da conta)'), 'lista com as 3 idas; a de 35 dias marcada "(fora da conta)"');
-await adm.waitForTimeout(1500);
-const tr = Object.values(await fichasTr());
-check(tr.length === 3 && tr.some((v) => v.valor === 20 && v.d === iso(0) && v.obs === 'Uber até o Atacadão'), 'salvo no banco (área de custos)');
-await adm.screenshot({ path: `${shots}/01-transporte.png`, fullPage: true });
+await adm.press('#tr-valor', 'Enter');
+await adm.waitForFunction(() => document.querySelector('#tr-resumo')?.textContent.includes('Saiu do seu lucro'));
+let t = await caixa();
+const mesAtual = MES[new Date().getMonth()];
+check(t.includes(`${mesAtual[0].toUpperCase()}${mesAtual.slice(1)} de ${new Date().getFullYear()}`) && /Gastou com transporte\s*1 ida ao fornecedor\s*R\$ 30,00/.test(t), `resumo do mês (${mesAtual}): gastou R$ 30,00 em 1 ida`);
+check(/Saiu do seu lucro.*R\$ 30,00/.test(t), 'ainda sem pizzas vendidas: os R$ 30 saíram do lucro');
+check(t.includes('Uber até o Atacadão'), 'aparece na lista de gastos, com a observação');
 
-console.log('\n3) Pedido novo: o custo já leva a parcela do transporte');
-const novo = await pedir(0, 2);
-await adm.waitForFunction(() => document.querySelector('#cu-corpo .cu-big')?.textContent.includes('4,67'));
-check((await valorPorPizza()) === 'R$ 4,67', 'vendeu 2 pizzas hoje: R$ 28 ÷ 6 = R$ 4,67 por pizza (atualizou sozinho)');
-let cp = null;
-for (let i = 0; i < 20 && !cp; i++) { await adm.waitForTimeout(400); cp = await custoPed(novo); }
-const lt = cp?.linhas.find((l) => l.desc.startsWith('🚗 Transporte'));
-check(lt && Math.abs(lt.custo - 9.34) < 0.001 && br(lt.desc) === '🚗 Transporte (R$ 4,67 por pizza)', `custo gravado do pedido: "${lt && br(lt.desc)}" = R$ ${lt?.custo}`);
+console.log('\n3) Vendeu 2 pizzas: cada uma leva R$ 1,00 no custo, sem distorcer o dia');
+const p1 = await pedir(0, 2);
+const c1 = await custoPed(p1);
+const l1 = c1?.linhas.find((l) => l.desc.startsWith('🚗'));
+check(l1 && br(l1.desc) === '🚗 Transporte (R$ 1,00 por pizza)' && Math.abs(l1.custo - 2) < 0.001, `custo gravado do pedido: "${l1 && br(l1.desc)}" × 2 = R$ ${l1?.custo}`);
+await abrirAba();
+t = await caixa();
+check(/Separado nas pizzas\s*2 pizzas vendidas no mês\s*R\$ 2,00/.test(t) && /Saiu do seu lucro.*R\$ 28,00/.test(t), 'mês: separado R$ 2,00 nas pizzas; R$ 28,00 saíram do lucro');
+check(t.includes('seriam R$ 15,00 por pizza') && t.includes('(hoje: R$ 1,00)'), 'dica: para cobrir tudo seriam R$ 15,00 por pizza (R$ 30 ÷ 2)');
+await adm.screenshot({ path: `${shots}/01-transporte.png`, fullPage: true });
 await adm.click('[data-cu="tab"][data-v="balanco"]');
 await adm.waitForSelector('#cu-bal .cli-card');
 const bal = br(await adm.textContent('#cu-bal'));
-check(bal.includes('2x 🚗 Transporte (R$ 4,67 por pizza)') && bal.includes('custou R$ 9,34'), 'Balanço: linha "🚗 Transporte" no pedido, entrando no custo do dia');
+check(bal.includes('2x 🚗 Transporte (R$ 1,00 por pizza)') && bal.includes('custou R$ 2,00'), 'Balanço do dia: só R$ 2,00 de transporte (2 pizzas × R$ 1,00), não os R$ 30');
 await adm.locator('#cu-bal .cli-card').first().scrollIntoViewIfNeeded();
 await adm.screenshot({ path: `${shots}/02-balanco.png` });
-await adm.click('[data-cu="tab"][data-v="lucro"]');
-check((await caixa()).includes('já inclui R$ 4,67 de 🚗 transporte'), 'aba Lucro: o custo das pizzas já inclui o transporte');
 
-console.log('\n4) Apagar um gasto');
+console.log('\n4) Mudar o valor por pizza');
 await adm.click('[data-cu="tab"][data-v="transporte"]');
-await adm.waitForSelector('.tr-tab');
-const idOito = tr.find((v) => v.valor === 8).id;
-await adm.click(`[data-cu="trDel"][data-id="${idOito}"]`);
-await adm.waitForFunction(() => document.querySelector('#cu-corpo .cu-big')?.textContent.includes('3,33'));
-check((await valorPorPizza()) === 'R$ 3,33' && (await adm.$$('#cu-corpo .tr-tab tbody tr')).length === 2, 'apagou o de R$ 8: R$ 20 ÷ 6 = R$ 3,33 por pizza');
-const custoAntigo = (await custoPed(novo)).linhas.find((l) => l.desc.startsWith('🚗')).custo;
-check(Math.abs(custoAntigo - 9.34) < 0.001, 'pedido já feito guarda o valor do dia em que foi feito (não muda sozinho)');
+await adm.waitForSelector('#tr-pp');
+await adm.fill('#tr-pp', '0,75');
+await adm.press('#tr-pp', 'Tab');
+await toastTem(adm, 'por pizza, a partir dos próximos pedidos');
+await adm.waitForTimeout(1200);
+check(Math.abs(num2((await fichas(adm)).transporteValor) - 0.75) < 0.001, 'salvo: R$ 0,75 por pizza');
+const p2 = await pedir(0, 1);
+const l2 = (await custoPed(p2))?.linhas.find((l) => l.desc.startsWith('🚗'));
+check(l2 && Math.abs(l2.custo - 0.75) < 0.001, 'pedido novo: R$ 0,75 de transporte');
+check(Math.abs((await custoPed(p1)).linhas.find((l) => l.desc.startsWith('🚗')).custo - 2) < 0.001, 'pedido antigo continua com o valor do dia em que foi feito (R$ 1,00 × 2)');
+await adm.click('[data-cu="tab"][data-v="lucro"]');
+check((await caixa()).includes('já inclui R$ 0,75 de 🚗 transporte'), 'aba Lucro: o custo das pizzas já inclui o transporte');
+
+console.log('\n5) Ida de um mês anterior aparece na tabela dos meses');
+await abrirAba();
+await adm.fill('#tr-data', iso(40));
+await adm.fill('#tr-valor', '12');
+await adm.click('#tr-ok');
+await adm.waitForFunction(() => document.querySelectorAll('#cu-corpo .tr-meses tbody tr').length >= 1);
+const linhaMes = br(await adm.textContent('#cu-corpo .tr-meses tbody tr'));
+const m40 = MES[new Date(dias(40)).getMonth()];
+check(linhaMes.startsWith(`${m40} de`) && linhaMes.includes('R$ 12,00'), `mês anterior: "${linhaMes}"`);
+t = await caixa();
+check(/Separado nas pizzas\s*3 pizzas vendidas no mês\s*R\$ 2,75/.test(t) && /Saiu do seu lucro.*R\$ 27,25/.test(t), 'mês atual: separado R$ 2,75 (2 × 1,00 + 1 × 0,75); do lucro R$ 27,25');
+
+console.log('\n6) Apagar um gasto');
+const tr = Object.values((await fichas(adm)).transporte);
+await adm.click(`[data-cu="trDel"][data-id="${tr.find((v) => v.valor === 30).id}"]`);
+await adm.waitForFunction(() => document.querySelectorAll('#cu-corpo .tr-tab tbody tr').length === 1);
+await adm.waitForFunction(() => /Sobrou/.test(document.getElementById('tr-resumo').textContent));
+check(/Sobrou.*R\$ 2,75/.test(await caixa()), 'apagou a ida de R$ 30: no mês, as pizzas separaram R$ 2,75 a mais ("✅ Sobrou")');
 
 check(!erros.length, `sem erros de JavaScript ${erros.join(' | ')}`);
 console.log(`\nRESULTADO: ${ok} ok, ${falhas} falha(s)`);
 await browser.close();
 process.exit(falhas ? 1 : 0);
+
+function num2(v) { return Number(String(v).replace(',', '.')); }

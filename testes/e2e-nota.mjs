@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=44';
+const V = 'v=45';
 const shots = path.join(DIR, 'shots-nota');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -163,7 +163,7 @@ check(await adm.isVisible('[data-cu="embBase"]'), 'sugere colocar a embalagem na
 await adm.click('[data-cu="embBase"]');
 await toastTem(adm, 'Embalagem colocada');
 await adm.click('[data-cu="tab"][data-v="lucro"]');
-check(/Calabresa\s*R\$\s*14,90/.test(await adm.textContent('#cu-corpo')), 'com a embalagem na Base, Calabresa custa R$ 14,90');
+check(/Calabresa\s*R\$\s*15,90/.test(await adm.textContent('#cu-corpo')), 'com a embalagem na Base, Calabresa custa R$ 15,90 (14,90 + R$ 1,00 de 🚗 transporte)');
 
 console.log('\n4) Alerta de lucro baixo');
 await adm.fill('[data-ci="lucroMin"]', '40');
