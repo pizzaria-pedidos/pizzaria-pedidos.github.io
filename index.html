@@ -13,9 +13,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=45">
-  <link rel="stylesheet" href="css/natal.css?v=45"> <!-- 🎄 tema de Natal: apague esta linha e a de baixo para desligar -->
-  <script src="js/natal.js?v=45"></script> <!-- 🎄 tema de Natal -->
+  <link rel="stylesheet" href="css/style.css?v=46">
+  <link rel="stylesheet" href="css/natal.css?v=46"> <!-- 🎄 tema de Natal: apague esta linha e a de baixo para desligar -->
+  <script src="js/natal.js?v=46"></script> <!-- 🎄 tema de Natal -->
 </head>
 <body class="pg-cliente">
   <div id="aviso-config" class="aviso-config" hidden>⚠️ Firebase ainda não configurado. Edite <b>js/firebase-config.js</b> (veja o README).</div>
@@ -164,6 +164,7 @@
           <label class="campo" id="campo-troco" hidden>
             <span>Troco para quanto?</span>
             <input id="troco" inputmode="decimal" placeholder="Ex.: 100 — deixe vazio se não precisar" maxlength="10">
+            <small id="troco-info" class="troco-info" aria-live="polite"></small>
           </label>
           <div id="info-pix" class="info-caixa" hidden></div>
           <div id="info-cartao" class="info-caixa" hidden></div>
@@ -222,6 +223,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/cliente.js?v=45"></script>
+  <script type="module" src="js/cliente.js?v=46"></script>
 </body>
 </html>

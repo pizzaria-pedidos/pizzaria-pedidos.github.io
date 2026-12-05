@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=45';
+const V = 'v=46';
 const shots = path.join(DIR, 'shots-cartao');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -155,6 +155,42 @@ await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#pagamentos label', { hasText: 'Cartão' }).click();
 check(!(await cli.isVisible('#info-cartao')) && !br(await cli.textContent('#resumo')).includes('Taxa do cartão'), 'taxa vazia: cartão sem taxa e sem aviso');
+
+console.log('\n7) 🪙 Troco calculado sozinho (dinheiro)');
+// carrinho: refri lata (R$ 6,00) + pizza com calabresa
+await cli.click('#tela-carrinho .tela-topo [data-fechar]');
+await cli.click('#cardapio [data-produto="pizza-grande"]');
+await cli.click('[data-sabor="calabresa"]');
+await cli.click('#mp-fin');
+await cli.waitForSelector('#tela-carrinho:not([hidden])');
+await cli.locator('#tela-carrinho label', { hasText: 'Retirar no local' }).click();
+await cli.locator('#pagamentos label', { hasText: 'Dinheiro' }).click();
+const totCx = Number((br(await cli.textContent('#resumo')).match(/Total R\$ ([\d.,]+)/) || [])[1].replace('.', '').replace(',', '.'));
+await cli.fill('#troco', '10');
+check((await cli.textContent('#troco-info')).includes('Menor que o total'), `carrinho: troco para R$ 10 avisa "⚠️ Menor que o total"`);
+await cli.fill('#troco', '100');
+const info = br(await cli.textContent('#troco-info'));
+check(info === `🪙 Seu troco: R$ ${fmt(100 - totCx)}`, `carrinho: "${info}" (R$ 100 − R$ ${fmt(totCx)})`);
+url = null;
+await cli.click('#btn-finalizar');
+await cli.waitForTimeout(2500);
+const msgT = url ? br(decodeURIComponent(url.split('text=')[1])) : '';
+check(msgT.includes(`Dinheiro (troco para R$ 100,00 → troco de R$ ${fmt(100 - totCx)})`), 'mensagem do WhatsApp: "troco para R$ 100,00 → troco de R$ …"');
+await adm.click('[data-view="pedidos"]');
+await adm.waitForFunction(() => document.querySelector('.pc-troco'));
+const cardT = br(await adm.textContent('.pc-troco'));
+check(cardT === `🪙 Dar de troco: R$ ${fmt(100 - totCx)} (paga com R$ 100,00)`, `painel: "${cardT}"`);
+await adm.locator('.pedido-card', { has: adm.locator('.pc-troco') }).screenshot({ path: `${shots}/03-troco.png` });
+// editou o pedido (borda +R$ 8): o troco acompanha
+const cT = adm.locator('.pedido-card', { has: adm.locator('.pc-troco') });
+await cT.locator('.pc-mais summary').click();
+await cT.locator('[data-editar]').click();
+await adm.waitForSelector('#ed-itens .ed-item');
+await adm.selectOption('[data-ed="borda"]', 'catupiry');
+await adm.click('#ed-ok');
+await toastTem(adm, 'editado');
+await adm.waitForTimeout(800);
+check(br(await adm.textContent('.pc-troco')).startsWith(`🪙 Dar de troco: R$ ${fmt(100 - totCx - 8)}`), `editou (borda +R$ 8,00): troco vira R$ ${fmt(100 - totCx - 8)}`);
 
 check(!erros.length, `sem erros de JavaScript ${erros.join(' | ')}`);
 console.log(`\nRESULTADO: ${ok} ok, ${falhas} falha(s)`);

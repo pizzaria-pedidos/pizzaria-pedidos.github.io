@@ -4,14 +4,14 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=45';
+} from './firebase-config.js?v=46';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=45';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=45';
-import * as C from './contas.js?v=45';
+import * as U from './utils.js?v=46';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=46';
+import * as C from './contas.js?v=46';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -345,8 +345,16 @@ function enderecoTexto(p) {
   const e = p.endereco;
   return `🛵 ${e.rua ? `${e.rua}, ${e.numero} — ${e.bairro}` : `${e.bairro}, nº ${e.numero}`}${e.complemento ? ` · ${e.complemento}` : ''}${e.referencia ? ` · Ref.: ${e.referencia}` : ''}`;
 }
+/** 🪙 linha do troco no card: "Paga com R$ 50,00 → dar R$ 2,00 de troco" */
+function trocoHTML(p) {
+  const t = U.trocoDe(p);
+  if (t === null) return '';
+  if (t < 0) return `<div class="pc-troco pc-troco-erro">⚠️ Disse que paga com <b>${fmtBRL(p.troco)}</b>, menos que o total (${fmtBRL(U.valorRecebido(p))}). Confira com o cliente.</div>`;
+  return `<div class="pc-troco">🪙 Dar de troco: <b class="pc-troco-v">${fmtBRL(t)}</b> <small>(paga com ${fmtBRL(p.troco)})</small></div>`;
+}
 function pagamentoTexto(p) {
-  if (p.pagamento === 'dinheiro') return `💵 Dinheiro${p.troco ? ` (troco p/ ${fmtBRL(p.troco)})` : ' (sem troco)'}`;
+  // com troco informado, o valor aparece na linha 🪙 "Dar de troco" logo abaixo (trocoHTML)
+  if (p.pagamento === 'dinheiro') return `💵 Dinheiro${p.troco ? '' : ' (sem troco)'}`;
   return `${p.pagamento === 'pix' ? '⚡' : '💳'} ${U.PAGAMENTOS[p.pagamento] || p.pagamento}${U.taxaCartaoDe(p) ? ` (taxa do cartão ${fmtBRL(U.taxaCartaoDe(p))})` : ''}`;
 }
 
@@ -458,7 +466,7 @@ function pedidoHTML(p, comAcoes = true) {
     <div class="pc-bloco">${esc(enderecoTexto(p))}</div>
     ${itensHTML(p.itens || [])}
     ${p.editado ? `<div class="pc-editado">✏️ Pedido editado no painel · total antes ${fmtBRL(p.editado.totalAntes)}</div>` : ''}
-    <div class="pc-bloco">${esc(pagamentoTexto(p))}</div>
+    <div class="pc-bloco">${esc(pagamentoTexto(p))}${trocoHTML(p)}</div>
     <div class="pc-total${p.ajuste ? ' riscado' : ''}"><span>Total${p.taxaEntrega || U.taxaCartaoDe(p) ? ` <small style="font-weight:600">(${[p.taxaEntrega ? `entrega ${fmtBRL(p.taxaEntrega)}` : '', U.taxaCartaoDe(p) ? `cartão ${fmtBRL(U.taxaCartaoDe(p))}` : ''].filter(Boolean).join(' · ')})</small>` : ''}</span><span>${fmtBRL(p.total)}</span></div>
     ${p.ajuste ? `<div class="pc-ajuste"><span>💸 Recebido</span><span>${fmtBRL(U.valorRecebido(p))}</span></div>
     <small class="pc-ajuste-det">${U.descontoAjuste(p) >= 0 ? 'Desconto de' : 'Recebeu a mais'} ${fmtBRL(Math.abs(U.descontoAjuste(p)))}${p.ajuste.motivo ? ` · ${esc(p.ajuste.motivo)}` : ''}</small>` : ''}

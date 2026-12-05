@@ -940,3 +940,12 @@ table.res.gr-tab th { font-size: 0.68rem; }
 table.res.tr-tab td:first-child { white-space: nowrap; }
 table.res.tr-tab .tr-obs-td { display: block; white-space: normal; color: var(--texto-2); font-size: 0.82rem; font-weight: 600; }
 table.res.tr-tab small { color: var(--texto-2); }
+
+/* 🪙 Troco: no card do pedido (painel) e embaixo do campo no carrinho */
+.pc-troco { margin-top: 4px; font-size: 0.95rem; }
+.pc-troco small { color: var(--texto-2); white-space: nowrap; }
+.pc-troco-v { background: rgba(29, 143, 78, 0.14); color: var(--ok); padding: 1px 6px; border-radius: 4px; font-size: 1.05rem; }
+.pc-troco-erro { color: var(--erro); font-weight: 700; }
+.troco-info { display: block; margin-top: 6px; font-weight: 800; color: var(--ok); }
+.troco-info:empty { display: none; }
+.troco-info.troco-erro { color: var(--erro); }

@@ -4,8 +4,8 @@
 import {
   app, db, configurado, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, limit,
   runTransaction, serverTimestamp,
-} from './firebase-config.js?v=45';
-import * as U from './utils.js?v=45';
+} from './firebase-config.js?v=46';
+import * as U from './utils.js?v=46';
 
 const { esc, fmtBRL } = U;
 // 🏪 Modo balcão: o dono, logado no painel, faz o pedido pelo cliente que está na porta (ou no telefone).
@@ -840,6 +840,17 @@ function taxa() {
   const b = bairroEscolhido();
   return b && !b.fora ? U.round2(b.taxa) : 0;
 }
+/** 🪙 embaixo do campo "Troco para quanto?": quanto o cliente vai receber de troco */
+function trocoInfo() {
+  const el = $('#troco-info');
+  if (!el) return;
+  const v = U.parseMoney(S.checkout.troco);
+  const total = U.round2(subtotal() + taxa() + taxaCartao());
+  el.className = 'troco-info';
+  if (S.checkout.pagamento !== 'dinheiro' || !(v > 0)) { el.textContent = ''; return; }
+  if (v < total) { el.classList.add('troco-erro'); el.textContent = `⚠️ Menor que o total (${fmtBRL(total)})`; return; }
+  el.textContent = `🪙 Seu troco: ${fmtBRL(U.round2(v - total))}`;
+}
 /** 💳 Taxa do cartão (definida pelo dono em Ajustes); só quando o cliente escolhe cartão */
 const taxaCartao = () => (S.checkout.pagamento === 'cartao' ? Math.max(0, U.round2(S.loja.taxaCartao || 0)) : 0);
 /** Mostra a lista de bairros (ou o campo de texto, se não houver bairros cadastrados) */
@@ -962,6 +973,7 @@ function renderCarrinho() {
       { pix: '⚡', cartao: '💳', dinheiro: '💵' }[p]} ${U.PAGAMENTOS[p]}</label>`)
     .join('');
   $('#campo-troco').hidden = S.checkout.pagamento !== 'dinheiro';
+  trocoInfo();
   $('#info-cartao').hidden = !taxaCartao();
   $('#info-cartao').textContent = taxaCartao() ? U.avisoTaxaCartao(taxaCartao()) : '';
   $('#info-pix').hidden = S.checkout.pagamento !== 'pix';
@@ -1028,7 +1040,7 @@ $('#tela-carrinho').addEventListener('input', (e) => {
     S.checkout.endereco = { ...S.checkout.endereco, [k]: e.target.value };
     e.target.closest('.campo')?.classList.remove('invalido');
   }
-  if (e.target.id === 'troco') S.checkout.troco = e.target.value;
+  if (e.target.id === 'troco') { S.checkout.troco = e.target.value; trocoInfo(); }
   salvarCheckout();
 });
 
@@ -1156,7 +1168,7 @@ function montarMensagem(p, info) {
   }
   L.push('');
   const pag = p.pagamento === 'dinheiro'
-    ? `Dinheiro (${p.troco ? `troco para ${fmtBRL(p.troco)}` : 'sem troco'})`
+    ? `Dinheiro (${p.troco ? `troco para ${fmtBRL(p.troco)}${U.trocoDe(p) > 0 ? ` → troco de ${fmtBRL(U.trocoDe(p))}` : ''}` : 'sem troco'})`
     : U.PAGAMENTOS[p.pagamento];
   L.push(`💳 *Pagamento:* ${pag}`);
   // a chave Pix vai na mensagem: o cliente vê no próprio WhatsApp e copia de lá

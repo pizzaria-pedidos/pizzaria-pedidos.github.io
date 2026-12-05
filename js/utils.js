@@ -394,3 +394,13 @@ export function taxaCartaoDe(p) {
 }
 /** Aviso curto mostrado ao cliente quando escolhe cartão */
 export const avisoTaxaCartao = (v) => `Obs.: pagamentos no cartão têm taxa de ${fmtBRL(v)}.`;
+
+/**
+ * 🪙 Troco a devolver: cliente paga em dinheiro e informou "troco para" (p.troco).
+ * Troco = valor que ele vai entregar − valor a receber (o total, ou o valor do 💸 ajuste, se houver).
+ * null = sem troco informado / não é dinheiro. Negativo = o cliente informou menos que o total.
+ */
+export function trocoDe(p) {
+  if (!p || p.pagamento !== 'dinheiro' || !(p.troco > 0)) return null;
+  return round2(p.troco - valorRecebido(p));
+}
