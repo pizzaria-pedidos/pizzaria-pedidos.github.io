@@ -4,8 +4,8 @@
 import {
   app, db, configurado, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, limit,
   runTransaction, serverTimestamp,
-} from './firebase-config.js?v=46';
-import * as U from './utils.js?v=46';
+} from './firebase-config.js?v=47';
+import * as U from './utils.js?v=47';
 
 const { esc, fmtBRL } = U;
 // 🏪 Modo balcão: o dono, logado no painel, faz o pedido pelo cliente que está na porta (ou no telefone).

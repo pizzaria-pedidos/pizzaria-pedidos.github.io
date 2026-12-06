@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=46';
-import * as U from './utils.js?v=46';
-import * as N from './notas.js?v=46';
-import * as C from './contas.js?v=46';
+} from './firebase-config.js?v=47';
+import * as U from './utils.js?v=47';
+import * as N from './notas.js?v=47';
+import * as C from './contas.js?v=47';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -392,8 +392,9 @@ function gravarAutomatico() {
     for (const p of peds) {
       if (salvos.has(p.id) || gravando.has(p.id) || !p.criadoEm) continue;
       gravando.add(p.id);
+      // depois de gravar, sai da lista "gravando": se o pedido for editado (✏️ apaga o custo antigo), grava de novo
       setDoc(doc(db, 'custosPedidos', p.id), { ...calcPedido(p), data: p.criadoEm, calculadoEm: serverTimestamp() })
-        .catch((e) => { gravando.delete(p.id); console.warn(e); });
+        .then(() => gravando.delete(p.id), (e) => { gravando.delete(p.id); console.warn(e); });
     }
   };
   unsubs.push(onSnapshot(query(collection(db, 'pedidos'), where('criadoEm', '>=', ini)), (s) => {
@@ -523,7 +524,7 @@ function viewTransporte() {
   <div class="cartao">
     <h3 class="gr-tit" style="margin:0 0 4px">📋 Gastos registrados</h3>
     ${vs.length ? `<div class="tbl"><table class="res tr-tab"><thead><tr><th>Dia</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-      ${vs.map((v) => `<tr><td>${dataBR(v.d)}${v.obs ? `<small class="tr-obs-td">${esc(v.obs)}</small>` : ''}</td><td class="num">${brl(num(v.valor))}</td>
+      ${vs.map((v) => `<tr><td>${dataBR(v.d)}${v.obs ? `<small class="tr-obs-td">${esc(v.obs)}</small>` : ''}${v.em ? `<small class="tr-obs-td">lançado em ${U.fmtData(new Date(v.em))} às ${U.fmtHoraMin(new Date(v.em))}</small>` : ''}</td><td class="num">${brl(num(v.valor))}</td>
         <td><button type="button" class="hist-x" data-cu="trDel" data-id="${esc(v.id)}" title="Apagar este gasto" aria-label="Apagar este gasto">✕</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio" style="padding:12px 0">Nenhum gasto registrado ainda.</p>'}
   </div>`;
@@ -1305,7 +1306,16 @@ function renderBalanco() {
       ${cartao ? linhaRes('💳 Taxas do cartão (à parte, fora do lucro)', brl(cartao), taxas ? '' : 'cu-sep') : ''}
     </div>
     ${avisos ? `<div class="cu-aviso">⚠️ ${avisos} item(ns) estão sem ficha preenchida, então o custo está incompleto (o lucro aparece maior do que é). Preencha nas Fichas e depois toque em “Recalcular”.</div>` : ''}
-    ${naHora ? `<div class="cu-aviso cu-info">ℹ️ ${naHora} pedido(s) deste dia ainda não têm o custo gravado e estão sendo calculados com as fichas de agora. Toque em “Recalcular” para gravar.</div>` : ''}
+    ${(() => {
+      const idas = Object.values(CU.transporte || {}).filter((v) => v.d === isoDe(DIA)).sort((a, b) => (a.em || 0) - (b.em || 0));
+      if (!idas.length) return '';
+      const tot = U.round2(idas.reduce((t, v) => t + num(v.valor), 0));
+      return `<div class="cu-aviso cu-transp">🚗 <b>Ida${idas.length > 1 ? 's' : ''} ao fornecedor neste dia: ${brl(tot)}</b>${idas.map((v) => `<small class="cu-aviso-det">• ${brl(num(v.valor))}${v.obs ? ` · ${esc(v.obs)}` : ''}</small>`).join('')}
+        <small class="cu-aviso-det">Esse gasto não sai inteiro deste dia: cada pizza vendida separa ${brl(valorTr())} para o transporte (veja o mês na aba 🚗 Transporte).</small></div>`;
+    })()}
+    ${naHora ? `<div class="cu-aviso cu-info">ℹ️ <b>${naHora === 1 ? '1 pedido' : `${naHora} pedidos`} sem o custo gravado:</b> ${ps.filter((x) => !BAL.salvos[x.id]).map((x) => `${esc(x.clienteNome)} (${U.codigoPedido(x.id)})`).join(', ')}.
+      <small class="cu-aviso-det">O custo de cada pedido é gravado sozinho na hora em que ele chega, com os preços das fichas daquele momento. Este não foi gravado (o painel estava fechado quando o pedido chegou, ou o pedido foi editado ✏️ depois). Por enquanto ele aparece calculado com os preços de <b>agora</b>, marcado com ⚠️ embaixo. Se os preços das fichas não mudaram, o valor é o mesmo.</small>
+      <button type="button" class="btn btn-sec btn-peq" data-cu="gravarFaltam" style="margin-top:8px">💾 Gravar o custo ${naHora === 1 ? 'deste pedido' : 'destes pedidos'}</button></div>` : ''}
     ${naConta.length ? `<div class="cu-aviso cu-info">📒 ${naConta.length} pedido(s) de cliente de conta neste dia (${brl(naConta.reduce((t, x) => t + U.valorRecebido(x), 0))}) <b>não entram</b> neste balanço: entram no dia em que a conta for fechada (🤝 Contas).</div>` : ''}
     ${fechs.map((f) => `<div class="cartao cli-card conta-fechada-card"><div class="cli-head"><span class="cli-av">📒</span>
         <div><b class="cli-nm">Conta fechada: ${esc(f.nome)}</b><small>${f.qtd} pedido(s) de ${U.fmtData(new Date(f.de))} a ${U.fmtData(new Date(f.ate))}</small></div></div>
@@ -1319,7 +1329,7 @@ function renderBalanco() {
     const c = calcs[i];
     h += `<div class="cartao cli-card" style="--h:${corCliente(x.clienteTel)}">
       <div class="cli-head"><span class="cli-av">${esc(iniciais(x.clienteNome))}</span>
-        <div><b class="cli-nm">${esc(x.clienteNome)}</b><small>Pedido ${U.codigoPedido(x.id)} · ${U.fmtHoraMin(U.toDate(x.criadoEm))}</small></div></div>
+        <div><b class="cli-nm">${esc(x.clienteNome)}</b><small>Pedido ${U.codigoPedido(x.id)} · ${U.fmtHoraMin(U.toDate(x.criadoEm))}</small>${BAL.salvos[x.id] ? '' : '<small class="cu-nao-gravado">⚠️ custo não gravado: calculado com os preços de agora</small>'}</div></div>
       ${c.linhas.map((l) => `<div class="bal"><div>${l.qtd}x ${esc(l.desc)}</div>
         <small>custou <b>${brl(l.custo)}</b> · vendeu <b>${brl(l.venda)}</b> · lucro <b class="${l.venda - l.custo < 0 ? 'neg' : 'okc'}">${brl(l.venda - l.custo)}</b></small>
         ${l.aviso ? `<small class="warnc">⚠️ ${esc(l.aviso)}</small>` : ''}</div>`).join('')}
@@ -1333,6 +1343,16 @@ function renderBalanco() {
       </div></div>`;
   });
   el.innerHTML = `${h}<p style="text-align:right"><button type="button" class="btn btn-sec btn-peq" data-cu="recalcDia">🔄 Recalcular este dia com os preços atuais</button></p>`;
+}
+/** grava só o custo dos pedidos do dia que ainda não têm (não mexe nos que já estão gravados) */
+async function gravarFaltam(btn) {
+  if (!BAL.peds || !BAL.salvos) return;
+  const faltam = BAL.peds.filter((x) => x.status !== 'cancelado' && !BAL.salvos[x.id]);
+  if (!faltam.length) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Gravando…'; }
+  const b = writeBatch(db);
+  faltam.forEach((x) => b.set(doc(db, 'custosPedidos', x.id), { ...calcPedido(x), data: x.criadoEm, calculadoEm: serverTimestamp() }));
+  try { await b.commit(); U.toast(`Custo gravado: ${faltam.length} pedido(s) ✓`); } catch (e) { ctx.tratarErro(e); U.toast('Erro ao gravar.', 'erro-t'); if (btn) { btn.disabled = false; btn.textContent = '💾 Tentar de novo'; } }
 }
 async function recalcularDia() {
   if (!BAL.peds) return;
@@ -1410,6 +1430,7 @@ document.addEventListener('click', (e) => {
   if (a === 'gramTam') { GRAMTAM = t.dataset.v; render(); return; }
   if (a === 'trocarPin') { formPin(false); return; }
   if (a === 'recalcDia') { recalcularDia(); return; }
+  if (a === 'gravarFaltam') { gravarFaltam(t); return; }
   if (a === 'dia') {
     const d = new Date(DIA); d.setDate(d.getDate() + Number(t.dataset.d));
     const hoje = inicioDia(new Date());

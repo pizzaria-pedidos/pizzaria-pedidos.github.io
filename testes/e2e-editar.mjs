@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=46';
+const V = 'v=47';
 const shots = path.join(DIR, 'shots-editar');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -154,7 +154,9 @@ check(E.editado?.totalAntes === total0 && E.editado.vezes === 1, 'marcado como e
 check(E.itens[0].obs === 'Sem cebola, bem assada, borda caprichada', 'observação mudada');
 let c1 = await cliente('5571988887770');
 check(Math.abs(c1.totalGasto - (c0.totalGasto + 8)) < 0.001, `histórico do cliente: gastou R$ ${c1.totalGasto} (+8)`);
-check(!(await custoSalvo(E.id)), 'custo antigo do pedido apagado (o Balanço recalcula com a borda)');
+let cBorda = false;
+for (let i = 0; i < 20 && !cBorda; i++) { await adm.waitForTimeout(400); cBorda = await fb(`const s = await m.getDoc(m.doc(m.db, 'custosPedidos', arg)); return s.exists() && s.data().linhas.some((l) => l.desc === 'Borda Catupiry');`, E.id); }
+check(cBorda, 'custo do pedido gravado de novo sozinho, já com a borda (antes ficava "sem custo gravado")');
 const txtCard = br(await adm.textContent('.pedido-card'));
 check(txtCard.includes('Pedido editado no painel · total antes'), 'card: "✏️ Pedido editado no painel · total antes R$ …"');
 const corB = await adm.$eval('.pedido-card mark.borda', (m) => [m.textContent, getComputedStyle(m).backgroundColor]);

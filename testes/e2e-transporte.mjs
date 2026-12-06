@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=46';
+const V = 'v=47';
 const shots = path.join(DIR, 'shots-transporte');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -126,6 +126,7 @@ await adm.click('[data-cu="tab"][data-v="balanco"]');
 await adm.waitForSelector('#cu-bal .cli-card');
 const bal = br(await adm.textContent('#cu-bal'));
 check(bal.includes('2x 🚗 Transporte (R$ 1,00 por pizza)') && bal.includes('custou R$ 2,00'), 'Balanço do dia: só R$ 2,00 de transporte (2 pizzas × R$ 1,00), não os R$ 30');
+check(bal.includes('Ida ao fornecedor neste dia: R$ 30,00') && bal.includes('R$ 30,00 · Uber até o Atacadão'), 'Balanço do dia da ida: mostra "🚗 Ida ao fornecedor neste dia: R$ 30,00 · Uber…" (histórico)');
 await adm.locator('#cu-bal .cli-card').first().scrollIntoViewIfNeeded();
 await adm.screenshot({ path: `${shots}/02-balanco.png` });
 
@@ -156,12 +157,30 @@ check(linhaMes.startsWith(`${m40} de`) && linhaMes.includes('R$ 12,00'), `mês a
 t = await caixa();
 check(/Separado nas pizzas\s*3 pizzas vendidas no mês\s*R\$ 2,75/.test(t) && /Saiu do seu lucro.*R\$ 27,25/.test(t), 'mês atual: separado R$ 2,75 (2 × 1,00 + 1 × 0,75); do lucro R$ 27,25');
 
+console.log('\n5b) Pedido sem custo gravado: o Balanço aponta qual é e grava');
+const pOntem = await pedir(dias(1), 1);
+await adm.click('[data-cu="tab"][data-v="balanco"]');
+await adm.waitForSelector('#cu-bal .cli-card');
+await adm.click('[data-cu="dia"][data-d="-1"]');
+await adm.waitForFunction(() => document.querySelector('#cu-bal')?.textContent.includes('sem o custo gravado'));
+const avOntem = br(await adm.textContent('#cu-bal .cu-info'));
+const cod = await fb(`return arg;`, pOntem);
+check(avOntem.includes('1 pedido sem o custo gravado: Ana Teste (') && await adm.isVisible('#cu-bal .cu-nao-gravado'), `aviso diz QUAL pedido (${avOntem.slice(0, 60)}…) e o card mostra "⚠️ custo não gravado"`);
+await adm.locator('#cu-bal .cu-info').scrollIntoViewIfNeeded();
+await adm.screenshot({ path: `${shots}/03-sem-custo.png` });
+await adm.click('[data-cu="gravarFaltam"]');
+await adm.waitForFunction(() => !document.querySelector('#cu-bal .cu-nao-gravado'));
+check(!!(await custoPed(pOntem)) && !(await adm.textContent('#cu-bal')).includes('sem o custo gravado'), '"💾 Gravar o custo deste pedido": gravou e o aviso sumiu');
+await abrirAba();
+check(/lançado em \d\d\/\d\d\/\d{4} às \d\d:\d\d/.test(await caixa()), 'lista de gastos: mostra quando cada gasto foi lançado');
+
 console.log('\n6) Apagar um gasto');
 const tr = Object.values((await fichas(adm)).transporte);
 await adm.click(`[data-cu="trDel"][data-id="${tr.find((v) => v.valor === 30).id}"]`);
 await adm.waitForFunction(() => document.querySelectorAll('#cu-corpo .tr-tab tbody tr').length === 1);
 await adm.waitForFunction(() => /Sobrou/.test(document.getElementById('tr-resumo').textContent));
-check(/Sobrou.*R\$ 2,75/.test(await caixa()), 'apagou a ida de R$ 30: no mês, as pizzas separaram R$ 2,75 a mais ("✅ Sobrou")');
+const sob = (await caixa()).match(/Sobrou.*?R\$ ([\d,]+)/)?.[1];
+check(sob === '2,75' || sob === '3,50', `apagou a ida de R$ 30: as pizzas do mês separaram mais que o gasto ("✅ Sobrou R$ ${sob}")`);
 
 check(!erros.length, `sem erros de JavaScript ${erros.join(' | ')}`);
 console.log(`\nRESULTADO: ${ok} ok, ${falhas} falha(s)`);

@@ -56,7 +56,7 @@ CONTEXTO.md       este arquivo
 testes/           testes automáticos (emulador Firebase + Playwright). Veja testes/LEIA-ME.md
 ```
 
-⚠️ **Versão dos arquivos: hoje é `?v=46`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=47`) **em todos os lugares**. Depois rode `python3 testes/versao.py 47` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
+⚠️ **Versão dos arquivos: hoje é `?v=47`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=48`) **em todos os lugares**. Depois rode `python3 testes/versao.py 48` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
 
 ## 4. Dados no Firestore
 
@@ -135,6 +135,8 @@ testes/           testes automáticos (emulador Firebase + Playwright). Veja tes
 - **Lucro**, com **alerta de lucro mínimo**, e **Gramas** (inteira, ½ e ⅓).
 - **✏️ Quantidade diferente na metade e no terço** (26/11/2026): em Fichas → Sabores, botão em cada ingrediente que abre os campos "Na metade (½)" e "No terço (⅓)" (ex.: Portuguesa 3 / 2 / 1 ovos). Substituiu a caixinha "🥚 Quantidade fixa" (v20), que o Eduardo **não quis**: na prática a Portuguesa inteira precisa de mais de 1 ovo. **Não usar caixinhas de marcar** nas fichas. Funções em `js/custos.js`: `qtdFrac`, `recheioT(id, t, n)`, `baseT`, `bordaT`, `pizzaT`.
 
+**Balanço (06/12/2026):** aviso "sem o custo gravado" lista os pedidos (nome + código), explica e tem `gravarFaltam` (grava só os que não têm `custosPedidos`; não mexe nos gravados, diferente de "Recalcular este dia"); card marcado `.cu-nao-gravado`. **Bug corrigido** em `gravarAutomatico`: o id ficava no `Set gravando` para sempre, então um pedido editado (✏️ apaga o custo) no mesmo dia nunca era regravado; agora sai do `gravando` depois de gravar. O Balanço também mostra as idas ao fornecedor do dia (`CU.transporte` com `d` = dia), só como histórico (não soma no custo do dia; o custo é o R$ por pizza).
+
 **🪙 Troco (05/12/2026):** `U.trocoDe(p)` (em `js/utils.js`) = `p.troco` ("troco para", já gravado pelo site) − `U.valorRecebido(p)` (total, ou o valor do 💸 ajuste). Painel: `trocoHTML` no card ("🪙 Dar de troco: R$ x (paga com R$ y)"; negativo = aviso vermelho); carrinho: `trocoInfo()` em `#troco-info`; mensagem: "Dinheiro (troco para R$ 50,00 → troco de R$ 2,00)". Sem campo novo no pedido (nada muda nas regras).
 
 **🚗 Transporte (04–05/12/2026), decisão do Eduardo: VALOR FIXO POR PIZZA.** Aba `transporte` em `js/custos.js`. `CU.transporteValor` = R$ por pizza (vazio = padrão **R$ 1,00**, `valorTr()`); `calcPedido` acrescenta `🚗 Transporte (R$ x por pizza)` (venda 0, custo = pizzas × valor), e o custo gravado em `custosPedidos` congela o valor do dia. Idas em `CU.transporte` `{id:{id, d, valor, obs, em}}` (em `MAPAS`). A aba mostra o **resumo mês a mês** (`carregarResumoTr`: lê `pedidos` e `custosPedidos` desde o mês da 1ª ida, no máximo 6 meses): gastou × separado nas pizzas (soma das linhas 🚗 gravadas) → "💰 Saiu do seu lucro" ou "✅ Sobrou", e a dica de quanto por pizza cobriria tudo. **Não voltar ao rateio pelos últimos 30 dias** (1ª versão, `?v=44`): com poucas vendas o valor por pizza ficava alto e distorcia o Balanço diário, que é como o Eduardo trabalha (ele faz o Balanço todo dia). Ele também pensou em tirar uma % fixa do lucro; ficou combinado que o valor fixo faz isso sozinho, e a tela mostra quanto saiu do lucro. Bateria de testes `transporte`.
@@ -197,4 +199,4 @@ Veja `testes/LEIA-ME.md`. Resumo:
 - o site é servido localmente;
 - o Playwright faz o papel do cliente e do admin.
 
-São 23 baterias e ~560 verificações. Todas passavam na versão `?v=46`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
+São 23 baterias e ~560 verificações. Todas passavam na versão `?v=47`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
