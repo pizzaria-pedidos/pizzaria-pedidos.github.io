@@ -56,7 +56,7 @@ CONTEXTO.md       este arquivo
 testes/           testes automáticos (emulador Firebase + Playwright). Veja testes/LEIA-ME.md
 ```
 
-⚠️ **Versão dos arquivos: hoje é `?v=47`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=48`) **em todos os lugares**. Depois rode `python3 testes/versao.py 48` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
+⚠️ **Versão dos arquivos: hoje é `?v=48`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=49`) **em todos os lugares**. Depois rode `python3 testes/versao.py 49` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
 
 ## 4. Dados no Firestore
 
@@ -135,6 +135,8 @@ testes/           testes automáticos (emulador Firebase + Playwright). Veja tes
 - **Lucro**, com **alerta de lucro mínimo**, e **Gramas** (inteira, ½ e ⅓).
 - **✏️ Quantidade diferente na metade e no terço** (26/11/2026): em Fichas → Sabores, botão em cada ingrediente que abre os campos "Na metade (½)" e "No terço (⅓)" (ex.: Portuguesa 3 / 2 / 1 ovos). Substituiu a caixinha "🥚 Quantidade fixa" (v20), que o Eduardo **não quis**: na prática a Portuguesa inteira precisa de mais de 1 ovo. **Não usar caixinhas de marcar** nas fichas. Funções em `js/custos.js`: `qtdFrac`, `recheioT(id, t, n)`, `baseT`, `bordaT`, `pizzaT`.
 
+**Sincronia das fichas (06/12/2026, correção):** em `diferencas`, as chaves de `MAPAS` agora são comparadas **sempre item por item**, mesmo quando a BASE (nuvem) ainda não tem a chave; antes caíam no ramo "chave inteira" e um aparelho cuja BASE não tinha `transporte` gravava `transporte = {}` por cima, apagando o gasto de R$ 36,03 (02/12) que o Eduardo tinha lançado. `_diferencas` é exportada só para o teste (bateria `transporte`, parte 7).
+
 **Balanço (06/12/2026):** aviso "sem o custo gravado" lista os pedidos (nome + código), explica e tem `gravarFaltam` (grava só os que não têm `custosPedidos`; não mexe nos gravados, diferente de "Recalcular este dia"); card marcado `.cu-nao-gravado`. **Bug corrigido** em `gravarAutomatico`: o id ficava no `Set gravando` para sempre, então um pedido editado (✏️ apaga o custo) no mesmo dia nunca era regravado; agora sai do `gravando` depois de gravar. O Balanço também mostra as idas ao fornecedor do dia (`CU.transporte` com `d` = dia), só como histórico (não soma no custo do dia; o custo é o R$ por pizza).
 
 **🪙 Troco (05/12/2026):** `U.trocoDe(p)` (em `js/utils.js`) = `p.troco` ("troco para", já gravado pelo site) − `U.valorRecebido(p)` (total, ou o valor do 💸 ajuste). Painel: `trocoHTML` no card ("🪙 Dar de troco: R$ x (paga com R$ y)"; negativo = aviso vermelho); carrinho: `trocoInfo()` em `#troco-info`; mensagem: "Dinheiro (troco para R$ 50,00 → troco de R$ 2,00)". Sem campo novo no pedido (nada muda nas regras).
@@ -199,4 +201,4 @@ Veja `testes/LEIA-ME.md`. Resumo:
 - o site é servido localmente;
 - o Playwright faz o papel do cliente e do admin.
 
-São 23 baterias e ~560 verificações. Todas passavam na versão `?v=47`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
+São 23 baterias e ~560 verificações. Todas passavam na versão `?v=48`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.

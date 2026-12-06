@@ -9,10 +9,10 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=47';
-import * as U from './utils.js?v=47';
-import * as N from './notas.js?v=47';
-import * as C from './contas.js?v=47';
+} from './firebase-config.js?v=48';
+import * as U from './utils.js?v=48';
+import * as N from './notas.js?v=48';
+import * as C from './contas.js?v=48';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -268,10 +268,14 @@ function diferencas(base, cu) {
   const chaves = new Set([...Object.keys(b), ...Object.keys(cu)]);
   for (const k of chaves) {
     if (k.startsWith('_')) continue;
-    if (MAPAS.includes(k) && cu[k] && typeof cu[k] === 'object' && b[k] && typeof b[k] === 'object') {
-      for (const sub of new Set([...Object.keys(b[k]), ...Object.keys(cu[k])])) {
+    // listas (ingredientes, sabores, 🚗 transporte…): SEMPRE item por item, nunca a lista inteira.
+    // Antes, se este aparelho ainda não tinha a lista na nuvem (ex.: 1ª gravação falhou), ele
+    // regravava a lista inteira — vazia — por cima do que o outro aparelho salvou (sumiu um gasto 🚗, 06/12/2026).
+    if (MAPAS.includes(k) && cu[k] && typeof cu[k] === 'object') {
+      const bk = b[k] && typeof b[k] === 'object' ? b[k] : {};
+      for (const sub of new Set([...Object.keys(bk), ...Object.keys(cu[k])])) {
         if (!(sub in cu[k])) ops.push([k, sub, DEL]);
-        else if (JSON.stringify(cu[k][sub]) !== JSON.stringify(b[k][sub])) ops.push([k, sub, copia(cu[k][sub])]);
+        else if (JSON.stringify(cu[k][sub]) !== JSON.stringify(bk[sub])) ops.push([k, sub, copia(cu[k][sub])]);
       }
     } else if (!(k in cu)) ops.push([k, null, DEL]);
     else if (JSON.stringify(cu[k]) !== JSON.stringify(b[k])) ops.push([k, null, copia(cu[k])]);
@@ -1927,3 +1931,6 @@ document.addEventListener('pointerout', (e) => {
   const area = e.target.closest?.('#cu-gr .gr-area');
   if (area && !area.contains(e.relatedTarget) && e.pointerType === 'mouse') { area.querySelector('.gr-dica').hidden = true; area.querySelectorAll('.gr-b.on').forEach((x) => x.classList.remove('on')); }
 });
+
+// só para os testes automáticos
+export { diferencas as _diferencas };

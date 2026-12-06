@@ -10,8 +10,8 @@
 //  do dia) e, depois de fechar, contaFechamento: <id do fechamento>.
 //  naConta: false = o dono tirou da conta de propósito (não marca de novo).
 // =====================================================================
-import { db, doc, onSnapshot, setDoc, deleteField } from './firebase-config.js?v=47';
-import * as U from './utils.js?v=47';
+import { db, doc, onSnapshot, setDoc, deleteField } from './firebase-config.js?v=48';
+import * as U from './utils.js?v=48';
 
 const ref = () => doc(db, 'custos', 'contas');
 export let CONTAS = { clientes: {}, fechamentos: {} };

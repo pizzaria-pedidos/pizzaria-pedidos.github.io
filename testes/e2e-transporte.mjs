@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=47';
+const V = 'v=48';
 const shots = path.join(DIR, 'shots-transporte');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -181,6 +181,21 @@ await adm.waitForFunction(() => document.querySelectorAll('#cu-corpo .tr-tab tbo
 await adm.waitForFunction(() => /Sobrou/.test(document.getElementById('tr-resumo').textContent));
 const sob = (await caixa()).match(/Sobrou.*?R\$ ([\d,]+)/)?.[1];
 check(sob === '2,75' || sob === '3,50', `apagou a ida de R$ 30: as pizzas do mês separaram mais que o gasto ("✅ Sobrou R$ ${sob}")`);
+
+console.log('\n7) Dois aparelhos: um nunca regrava a lista inteira por cima do outro');
+const dif = await adm.evaluate(async (V) => {
+  const m = await import(`/js/custos.js?${V}`);
+  const d = m._diferencas;
+  const ida = { id: 'x1', d: '2026-12-02', valor: 36.03, obs: 'Uber' };
+  return {
+    vazio: d({ massa: 1 }, { massa: 1, transporte: {} }),
+    nova: d({ massa: 1 }, { massa: 1, transporte: { x1: ida } }),
+    outra: d({ transporte: { x1: ida } }, { transporte: { x1: ida, x2: { ...ida, id: 'x2' } } }),
+  };
+}, V);
+check(dif.vazio.length === 0, 'aparelho que ainda não tinha a lista de transporte: NÃO grava uma lista vazia por cima (era o que apagava o gasto)');
+check(dif.nova.length === 1 && dif.nova[0][0] === 'transporte' && dif.nova[0][1] === 'x1', 'gasto novo é gravado item por item (transporte.x1), nunca a lista inteira');
+check(dif.outra.length === 1 && dif.outra[0][1] === 'x2', 'segundo gasto: grava só o novo, sem tocar no que já existe');
 
 check(!erros.length, `sem erros de JavaScript ${erros.join(' | ')}`);
 console.log(`\nRESULTADO: ${ok} ok, ${falhas} falha(s)`);
