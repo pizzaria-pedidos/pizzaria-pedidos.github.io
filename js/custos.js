@@ -9,10 +9,11 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=48';
-import * as U from './utils.js?v=48';
-import * as N from './notas.js?v=48';
-import * as C from './contas.js?v=48';
+} from './firebase-config.js?v=49';
+import * as U from './utils.js?v=49';
+import * as N from './notas.js?v=49';
+import * as C from './contas.js?v=49';
+import * as X from './extrato-img.js?v=49';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -1423,6 +1424,7 @@ document.addEventListener('click', (e) => {
   if (a === 'contaVer') { CONTA_SEL = t.dataset.tel; renderContas(); return; }
   if (a === 'contaVoltar') { CONTA_SEL = ''; renderContas(); return; }
   if (a === 'contaExtrato') { enviarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
+  if (a === 'contaImg') { extratoImagem(t.dataset.tel, t.dataset.fech || '', t); return; }
   if (a === 'contaCopiar') { copiarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
   if (a === 'contaFechar') { fecharConta(t.dataset.tel); return; }
   if (a === 'contaPago') { marcarPago(t.dataset.fech); return; }
@@ -1652,7 +1654,8 @@ function detalheConta(tel) {
       </div>
       ${r.semFicha ? `<div class="cu-aviso">⚠️ ${r.semFicha} item(ns) sem ficha de custo: o custo está incompleto.</div>` : ''}
       ${r.peds.length ? `<div class="conta-botoes">
-        <button type="button" class="btn btn-whats" data-cu="contaExtrato" data-tel="${esc(tel)}">📄 Mandar extrato no WhatsApp</button>
+        <button type="button" class="btn btn-whats" data-cu="contaImg" data-tel="${esc(tel)}">🖼️ Extrato em imagem</button>
+        <button type="button" class="btn btn-sec" data-cu="contaExtrato" data-tel="${esc(tel)}">📄 Extrato em texto (WhatsApp)</button>
         <button type="button" class="btn btn-sec" data-cu="contaCopiar" data-tel="${esc(tel)}">📋 Copiar extrato</button>
         <button type="button" class="btn btn-primario" data-cu="contaFechar" data-tel="${esc(tel)}">✅ Fechar conta</button></div>` : ''}
     </div>
@@ -1661,7 +1664,8 @@ function detalheConta(tel) {
         <span class="tag ${f.pago ? 'tag-pago' : 'tag-apagar'}">${f.pago ? '✅ Pago' : '⏳ A receber'}</span></div>
       ${linhaRes('Total cobrado (com acréscimo)', `<b>${brl(f.total)}</b>`)}${linhaRes('Custo', brl(f.custo))}${linhaRes('Lucro', `<b class="${f.lucro < 0 ? 'neg' : 'okc'}">${brl(f.lucro)}</b>`)}
       <div class="conta-botoes">
-        <button type="button" class="btn btn-sec btn-peq" data-cu="contaExtrato" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📄 Extrato</button>
+        <button type="button" class="btn btn-sec btn-peq" data-cu="contaImg" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">🖼️ Imagem</button>
+        <button type="button" class="btn btn-sec btn-peq" data-cu="contaExtrato" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📄 Texto</button>
         <button type="button" class="btn btn-sec btn-peq" data-cu="contaCopiar" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📋 Copiar</button>
         <button type="button" class="btn btn-sec btn-peq" data-cu="contaPago" data-fech="${esc(f.id)}">${f.pago ? 'Marcar como não pago' : '✅ Marcar como pago'}</button>
         <button type="button" class="link link-perigo" data-cu="contaDesfazer" data-fech="${esc(f.id)}">Desfazer fechamento</button></div></div>`).join('')}` : ''}`;
@@ -1674,6 +1678,43 @@ function textoDaConta(tel, fechId) {
   }
   const r = resumoConta(tel);
   return C.textoExtrato({ loja: ctx.S.loja, ...r, fechado: false });
+}
+/** 🖼️ extrato da conta em imagem (aberta: pedido a pedido com os itens; fechada: as linhas guardadas no fechamento) */
+async function extratoImagem(tel, fechId, btn) {
+  const txtBtn = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Gerando…'; }
+  try {
+    const periodo = (de, ate) => (de ? `${U.fmtData(new Date(de))} a ${U.fmtData(new Date(ate))}` : '');
+    let dados;
+    if (fechId) {
+      const fc = C.CONTAS.fechamentos[fechId];
+      if (!fc) return;
+      dados = {
+        nome: fc.nome, quando: periodo(fc.de, fc.ate), subtitulo: `Conta fechada em ${U.fmtData(new Date(fc.fechadaEm))}`,
+        pedidos: (fc.linhas || []).map((l) => ({ data: l.data, codigo: l.codigo, itens: [{ qtd: '', nome: l.desc, valor: null }], total: l.valor })),
+        subtotal: fc.subtotal, taxa: fc.taxa, acrescimo: fc.acrescimo, total: fc.total, qtd: (fc.linhas || []).length,
+      };
+    } else {
+      const r = resumoConta(tel);
+      dados = { nome: r.nome, quando: `${periodo(r.de, r.ate)} · em aberto`, subtitulo: 'Conta em aberto', pedidos: r.peds.map(X.pedidoParaImagem), subtotal: r.subtotal, taxa: r.taxa, acrescimo: r.acrescimo, total: r.total, qtd: r.peds.length };
+    }
+    const resumo = [{ rot: `Subtotal (${dados.qtd} pedido${dados.qtd === 1 ? '' : 's'})`, valor: dados.subtotal }];
+    if (dados.taxa) resumo.push({ rot: `Acréscimo da conta (${String(dados.taxa).replace('.', ',')}%)`, valor: dados.acrescimo });
+    resumo.push({ rot: 'TOTAL A PAGAR', valor: dados.total, forte: true });
+    const blob = await X.gerarImagem({
+      titulo: 'Extrato da conta', subtitulo: dados.subtitulo, loja: ctx.S.loja, cliente: dados.nome, quando: dados.quando,
+      pedidos: dados.pedidos, resumo, pix: true, compacto: true,
+    });
+    const primeiro = String(dados.nome || '').split(' ')[0];
+    X.mostrarImagem({
+      abrirModal: ctx.abrirModal, titulo: `🖼️ Extrato · ${dados.nome}`, blob,
+      nomeArquivo: `extrato-${U.norm(primeiro).replace(/[^a-z0-9]+/g, '-') || 'conta'}-${(dados.quando.match(/\d\d\/\d\d\/\d{4}/g) || []).pop()?.replace(/\//g, '-') || 'conta'}.png`,
+      linkConversa: U.linkWhats(tel, `Olá, ${primeiro}! 🍕 Segue o extrato da sua conta: *TOTAL A PAGAR: ${brl(dados.total)}*.`),
+      mensagem: `Extrato da conta — ${ctx.S.loja.nome}`,
+    });
+  } catch (e) { console.error(e); U.toast('Não foi possível gerar a imagem.', 'erro-t'); } finally {
+    if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = txtBtn; }
+  }
 }
 function enviarExtrato(tel, fechId) {
   const txt = textoDaConta(tel, fechId);

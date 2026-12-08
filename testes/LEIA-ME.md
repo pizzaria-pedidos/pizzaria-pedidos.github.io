@@ -43,7 +43,7 @@ Cada bateria roda com o banco limpo e mostra `RESULTADO: N ok, 0 falha(s)`. As f
 | bebida | bebidas dentro da tela da pizza, botão "Adicionar e finalizar", mensagem e pedido gravado |
 | ovo | quantidade própria na metade e no terço (ex.: ovos da Portuguesa 3 / 2 / 1); custo do pedido, gramas |
 | bairros | bairros de entrega com taxa automática, "bairro fora da lista" bloqueia a entrega, horário de Salvador, "Fechar agora" até a próxima abertura |
-| conta | 📒 cliente de conta: fora do faturamento/balanço do dia, conta em aberto com custo/lucro/acréscimo, extrato, fechar, pago, desfazer |
+| conta | 🧾 comprovante e extrato em imagem (PNG, baixar, conversa) e 📒 cliente de conta: fora do faturamento/balanço do dia, conta em aberto com custo/lucro/acréscimo, extrato, fechar, pago, desfazer |
 | editar | ✏️ editar pedido (borda esquecida, item, obs.; total, cliente e custo acompanham), 📱 corrigir número do cliente (pedidos, cadastro, celular do cliente se corrige sozinho, dono do número errado continua conseguindo pedir) e grifos de borda/observação |
 | cartao | 🪙 troco calculado (carrinho, mensagem, painel, acompanha a edição) e 💳 taxa do cartão: campo em Ajustes, aviso e total no carrinho, mensagem do WhatsApp, card do painel, editar pedido mantém a taxa, Pix sem taxa, taxa vazia = sem aviso |
 | natal | 🎄 tema de Natal em 390 px, claro e escuro: enfeites nas 3 telas, nada duplica ao redesenhar, logo e fotos sem filtro, pisca-pisca não cobre o ← Voltar, mensagem do WhatsApp sem enfeite, sem o natal.js o site volta ao normal |

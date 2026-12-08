@@ -56,7 +56,7 @@ CONTEXTO.md       este arquivo
 testes/           testes automáticos (emulador Firebase + Playwright). Veja testes/LEIA-ME.md
 ```
 
-⚠️ **Versão dos arquivos: hoje é `?v=48`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=49`) **em todos os lugares**. Depois rode `python3 testes/versao.py 49` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
+⚠️ **Versão dos arquivos: hoje é `?v=49`.** Todo `<script>`, `<link>` e `import` usa `?v=N`, para o celular não misturar versão nova e antiga. **Ao mudar qualquer JS ou CSS**, troque para o próximo número (`?v=50`) **em todos os lugares**. Depois rode `python3 testes/versao.py 50` para os testes acompanharem. Para achar: `grep -rn "?v=" index.html admin.html js`.
 
 ## 4. Dados no Firestore
 
@@ -135,6 +135,8 @@ testes/           testes automáticos (emulador Firebase + Playwright). Veja tes
 - **Lucro**, com **alerta de lucro mínimo**, e **Gramas** (inteira, ½ e ⅓).
 - **✏️ Quantidade diferente na metade e no terço** (26/11/2026): em Fichas → Sabores, botão em cada ingrediente que abre os campos "Na metade (½)" e "No terço (⅓)" (ex.: Portuguesa 3 / 2 / 1 ovos). Substituiu a caixinha "🥚 Quantidade fixa" (v20), que o Eduardo **não quis**: na prática a Portuguesa inteira precisa de mais de 1 ovo. **Não usar caixinhas de marcar** nas fichas. Funções em `js/custos.js`: `qtdFrac`, `recheioT(id, t, n)`, `baseT`, `bordaT`, `pizzaT`.
 
+**🧾 Imagens do cliente de conta (08/12/2026):** módulo novo `js/extrato-img.js` (importado por `admin.js` e `custos.js`): `gerarImagem(dados)` desenha num `<canvas>` (largura 900, altura conforme o conteúdo; mede e depois pinta) e devolve PNG; `mostrarImagem` abre a janela com 📤 compartilhar (`navigator.share` com arquivo, quando o aparelho deixa), ⬇️ baixar e 💬 abrir a conversa. **O design está todo em `TEMA` e nas funções de desenho**: o Eduardo disse que pode querer mudar. Comprovante (`enviarComprovante` em `admin.js`, botão `[data-comprovante]` nos pedidos `naConta`): cartão do pedido + "total da conta até agora" (consulta `pedidos` do cliente com `naConta == true`, sem `contaFechamento`). Extrato (`extratoImagem` em `custos.js`, botão `contaImg`): `compacto: true` = tabela, uma linha por pedido; conta fechada usa as `linhas` guardadas no fechamento. O logo só entra se for `data:` (foto enviada pelo painel), para não travar o canvas.
+
 **Sincronia das fichas (06/12/2026, correção):** em `diferencas`, as chaves de `MAPAS` agora são comparadas **sempre item por item**, mesmo quando a BASE (nuvem) ainda não tem a chave; antes caíam no ramo "chave inteira" e um aparelho cuja BASE não tinha `transporte` gravava `transporte = {}` por cima, apagando o gasto de R$ 36,03 (02/12) que o Eduardo tinha lançado. `_diferencas` é exportada só para o teste (bateria `transporte`, parte 7).
 
 **Balanço (06/12/2026):** aviso "sem o custo gravado" lista os pedidos (nome + código), explica e tem `gravarFaltam` (grava só os que não têm `custosPedidos`; não mexe nos gravados, diferente de "Recalcular este dia"); card marcado `.cu-nao-gravado`. **Bug corrigido** em `gravarAutomatico`: o id ficava no `Set gravando` para sempre, então um pedido editado (✏️ apaga o custo) no mesmo dia nunca era regravado; agora sai do `gravando` depois de gravar. O Balanço também mostra as idas ao fornecedor do dia (`CU.transporte` com `d` = dia), só como histórico (não soma no custo do dia; o custo é o R$ por pizza).
@@ -201,4 +203,4 @@ Veja `testes/LEIA-ME.md`. Resumo:
 - o site é servido localmente;
 - o Playwright faz o papel do cliente e do admin.
 
-São 23 baterias e ~560 verificações. Todas passavam na versão `?v=48`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.
+São 23 baterias e ~560 verificações. Todas passavam na versão `?v=49`. Na primeira bateria de uma máquina nova, os testes de segurança podem falhar porque o emulador liga antes do arquivo de regras existir. Rode de novo para confirmar. Rode-as antes e depois de qualquer mudança.

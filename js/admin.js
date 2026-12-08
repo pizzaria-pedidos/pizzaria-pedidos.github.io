@@ -4,14 +4,15 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=48';
+} from './firebase-config.js?v=49';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=48';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=48';
-import * as C from './contas.js?v=48';
+import * as U from './utils.js?v=49';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=49';
+import * as C from './contas.js?v=49';
+import * as X from './extrato-img.js?v=49';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -470,7 +471,7 @@ function pedidoHTML(p, comAcoes = true) {
     <div class="pc-total${p.ajuste ? ' riscado' : ''}"><span>Total${p.taxaEntrega || U.taxaCartaoDe(p) ? ` <small style="font-weight:600">(${[p.taxaEntrega ? `entrega ${fmtBRL(p.taxaEntrega)}` : '', U.taxaCartaoDe(p) ? `cartão ${fmtBRL(U.taxaCartaoDe(p))}` : ''].filter(Boolean).join(' · ')})</small>` : ''}</span><span>${fmtBRL(p.total)}</span></div>
     ${p.ajuste ? `<div class="pc-ajuste"><span>💸 Recebido</span><span>${fmtBRL(U.valorRecebido(p))}</span></div>
     <small class="pc-ajuste-det">${U.descontoAjuste(p) >= 0 ? 'Desconto de' : 'Recebeu a mais'} ${fmtBRL(Math.abs(U.descontoAjuste(p)))}${p.ajuste.motivo ? ` · ${esc(p.ajuste.motivo)}` : ''}</small>` : ''}
-    ${comAcoes ? `<div class="pc-acoes">${principal}</div>
+    ${comAcoes ? `<div class="pc-acoes">${principal}${p.naConta && p.clienteTel && p.status !== 'cancelado' ? `<button type="button" class="btn btn-sec btn-peq btn-comprovante" data-comprovante="${esc(p.id)}">🧾 Comprovante para ${esc(apelidoDe(p.clienteTel) || String(p.clienteNome || '').split(' ')[0])}</button>` : ''}</div>
     <details class="pc-mais"><summary>⋯ Mais opções</summary>
       <label class="campo"><span>Mudar status / cancelar</span><select data-status="${esc(p.id)}" aria-label="Mudar status">${opcoes}</select></label>
       ${p.contaFechamento ? '' : `<button type="button" class="btn btn-sec btn-peq" data-editar="${esc(p.id)}">✏️ Editar pedido (borda, itens, obs.)</button>`}
@@ -587,6 +588,8 @@ $('#lista-pedidos-admin').addEventListener('click', (e) => {
   if (aj) { abrirAjuste(aj.dataset.ajustar); return; }
   const ex = e.target.closest('[data-excluir]');
   if (ex) { confirmarExcluirPedido(ex.dataset.excluir); return; }
+  const cp = e.target.closest('[data-comprovante]');
+  if (cp) { enviarComprovante(cp.dataset.comprovante, cp); return; }
   const ct = e.target.closest('[data-conta]');
   if (ct) { alternarConta(ct.dataset.conta); return; }
   const b = e.target.closest('[data-avancar]');
@@ -1912,6 +1915,42 @@ async function alternarConta(id) {
     await updateDoc(doc(db, 'pedidos', id), { naConta: ir });
     U.toast(ir ? `Pedido ${U.codigoPedido(id)} lançado na conta 📒` : `Pedido ${U.codigoPedido(id)} tirado da conta: entra no balanço do dia`);
   } catch (e) { tratarErro(e); U.toast('Não foi possível mudar.', 'erro-t'); }
+}
+// ---------- 🧾 Comprovante em imagem do pedido de cliente de conta (js/extrato-img.js) ----------
+async function enviarComprovante(id, btn) {
+  const p = S.pedidos.find((x) => x.id === id);
+  if (!p) return;
+  const txtBtn = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Gerando…'; }
+  try {
+    // a conta em aberto do cliente (para mostrar quanto já deve, com este pedido)
+    let abertos = [];
+    try {
+      const snap = await getDocs(query(collection(db, 'pedidos'), where('clienteTel', '==', p.clienteTel), where('naConta', '==', true)));
+      abertos = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.contaFechamento && x.status !== 'cancelado');
+    } catch (e) { tratarErro(e); }
+    if (!abertos.some((x) => x.id === p.id)) abertos.push(p);
+    const soma = U.round2(abertos.reduce((t, x) => t + U.valorRecebido(x), 0));
+    const cfg = C.contaDe(p.clienteTel);
+    const nome = apelidoDe(p.clienteTel) || String(p.clienteNome || '').split(' ')[0];
+    const resumo = [
+      { rot: `Pedidos na sua conta (em aberto)`, valor: String(abertos.length) },
+      { rot: 'Total da conta até agora', valor: soma, forte: true },
+    ];
+    if (cfg?.taxa) resumo.push({ rot: `No fechamento: + ${String(cfg.taxa).replace('.', ',')}% da conta`, valor: U.round2(soma * cfg.taxa / 100) });
+    const blob = await X.gerarImagem({
+      titulo: 'Comprovante do pedido', subtitulo: '📒 Lançado na sua conta',
+      loja: S.loja, cliente: p.clienteNome,
+      pedidos: [X.pedidoParaImagem(p)], resumo,
+    });
+    X.mostrarImagem({
+      abrirModal, titulo: `🧾 Comprovante · ${U.codigoPedido(p.id)}`, blob,
+      nomeArquivo: `comprovante-${U.codigoPedido(p.id)}.png`,
+      linkConversa: linkZap(p.clienteTel, `Olá, ${nome}! 🍕 Segue o comprovante do seu pedido ${U.codigoPedido(p.id)} (${fmtBRL(U.valorRecebido(p))}), lançado na sua conta.`),
+      mensagem: `Comprovante do pedido ${U.codigoPedido(p.id)} — ${S.loja.nome}`,
+    });
+  } catch (e) { console.error(e); U.toast('Não foi possível gerar a imagem.', 'erro-t'); }
+  if (btn) { btn.disabled = false; btn.textContent = txtBtn; }
 }
 let contaClienteAtual = null;
 function renderContaCliente(r = contaClienteAtual) {

@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=48';
+const V = 'v=49';
 const shots = path.join(DIR, 'shots-conta');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -77,6 +77,21 @@ await adm.setInputFiles('#cu-importar', path.join(DIR, 'backup-eduardo.json'));
 await toastTem(adm, 'importadas');
 await adm.waitForTimeout(1500);
 
+
+// 🧾 lê a imagem gerada (comprovante / extrato), guarda em shots-conta e devolve tamanho e links
+const salvarImg = async (nome) => {
+  await adm.waitForSelector('#modal:not([hidden]) .ext-img img');
+  const r = await adm.evaluate(async () => {
+    const img = document.querySelector('.ext-img img'); await img.decode();
+    const b = await (await fetch(img.src)).blob();
+    const u = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); });
+    return { w: img.naturalWidth, h: img.naturalHeight, tipo: b.type, u, baixar: document.getElementById('ext-baixar')?.getAttribute('download'),
+      conversa: [...document.querySelectorAll('#modal-rodape a')].map((a) => a.href).find((h) => h.includes('phone=')) || '' };
+  });
+  fs.writeFileSync(path.join(shots, nome), Buffer.from(r.u.split(',')[1], 'base64'));
+  await adm.click('#modal [data-fechar]');
+  return r;
+};
 const RONALD = '5571955550000', MARIA = '5571944440000';
 const fb = (fn, arg) => adm.evaluate(async ({ V, fn, arg }) => {
   const m = await import(`/js/firebase-config.js?${V}`);
@@ -124,6 +139,15 @@ const stats = br(await adm.textContent('#stats'));
 check(/Faturamento ?R\$ 50,00/.test(stats) && /Na conta \(fora do faturamento\) ?2 · R\$ 100,00/.test(stats), `faturamento só com a Maria; "📒 Na conta: 2 · R$ 100,00" à parte (${stats})`);
 await adm.screenshot({ path: `${shots}/01-pedidos.png`, fullPage: true });
 
+console.log('\n2b) 🧾 Comprovante em imagem do pedido do Ronald');
+const cardR = adm.locator('.pedido-card', { hasText: 'Mussarela' });
+check(await cardR.locator('[data-comprovante]').isVisible() && (await cardR.locator('[data-comprovante]').textContent()).includes('Comprovante para Ronald'), 'pedido de cliente de conta: botão "🧾 Comprovante para Ronald" no card');
+check(!(await adm.locator('.pedido-card', { hasText: 'Maria' }).locator('[data-comprovante]').count()), 'pedido de cliente comum: sem esse botão');
+await cardR.locator('[data-comprovante]').click();
+const img1 = await salvarImg('img-01-comprovante.png');
+check(img1.tipo === 'image/png' && img1.w === 900 && img1.h > 700, `imagem PNG gerada (${img1.w}×${img1.h})`);
+check(/^comprovante-[A-Z0-9]{6}\.png$/.test(img1.baixar) && img1.conversa.includes(`phone=${RONALD}`), `"⬇️ Baixar imagem" (${img1.baixar}) e "💬 Abrir conversa" com o Ronald`);
+
 console.log('\n3) Balanço do dia: o Ronald fica de fora');
 await adm.click('#btn-cadeado');
 await adm.fill('#cu-pin', '1234');
@@ -149,6 +173,11 @@ const custo = Number((det.match(/Custo \(ingredientes e bebidas\) R\$ ([\d.,]+)/
 const lucro = Number((det.match(/Lucro \(produtos \+ acréscimo − custo\) R\$ ([\d.,]+)/) || [])[1]?.replace('.', '').replace(',', '.'));
 check(custo > 0 && Math.abs(lucro - (105 - custo)) < 0.02, `custo R$ ${custo} e lucro R$ ${lucro} (= 105 − custo)`);
 await adm.screenshot({ path: `${shots}/02-conta-aberta.png`, fullPage: true });
+await fb(`await m.setDoc(m.doc(m.db, 'config', 'loja'), { chavePix: '71993695329', pixNome: 'Eduardo Magalhães', pixBanco: 'Nubank' }, { merge: true });`);
+await adm.waitForTimeout(800);
+await adm.click(`[data-cu="contaImg"][data-tel="${RONALD}"]`);
+const img2 = await salvarImg('img-02-extrato-aberto.png');
+check(img2.w === 900 && img2.h > 1000 && img2.conversa.includes(`phone=${RONALD}`) && decodeURIComponent(img2.conversa).includes('TOTAL A PAGAR: R$'), `🖼️ Extrato em imagem da conta em aberto (${img2.w}×${img2.h}), com conversa do Ronald`);
 
 console.log('\n5) Extrato para mandar ao Ronald');
 await adm.evaluate(() => { window.__abriu = []; window.open = (u) => { window.__abriu.push(u); return null; }; });
@@ -175,6 +204,9 @@ await adm.click(`[data-cu="contaPago"][data-fech="${fid}"]`);
 await adm.waitForFunction(() => document.getElementById('cu-contas').textContent.includes('✅ Pago'));
 check(true, '"✅ Marcar como pago" funciona');
 await adm.screenshot({ path: `${shots}/03-conta-fechada.png`, fullPage: true });
+await adm.click(`[data-cu="contaImg"][data-fech="${fid}"]`);
+const img3 = await salvarImg('img-03-extrato-fechado.png');
+check(img3.w === 900 && img3.h > 900, `🖼️ Imagem do extrato da conta fechada (${img3.w}×${img3.h})`);
 
 console.log('\n7) Balanço do dia do fechamento: entra o total da conta');
 await adm.click('[data-cu="tab"][data-v="balanco"]');
