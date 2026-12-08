@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=49';
+const V = 'v=50';
 const shots = path.join(DIR, 'shots-conta');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -179,13 +179,8 @@ await adm.click(`[data-cu="contaImg"][data-tel="${RONALD}"]`);
 const img2 = await salvarImg('img-02-extrato-aberto.png');
 check(img2.w === 900 && img2.h > 1000 && img2.conversa.includes(`phone=${RONALD}`) && decodeURIComponent(img2.conversa).includes('TOTAL A PAGAR: R$'), `🖼️ Extrato em imagem da conta em aberto (${img2.w}×${img2.h}), com conversa do Ronald`);
 
-console.log('\n5) Extrato para mandar ao Ronald');
-await adm.evaluate(() => { window.__abriu = []; window.open = (u) => { window.__abriu.push(u); return null; }; });
-await adm.click(`[data-cu="contaExtrato"][data-tel="${RONALD}"]`);
-const abriu = await adm.evaluate(() => window.__abriu[0] || '');
-const ext = br(decodeURIComponent(abriu.split('text=')[1] || ''));
-check(abriu.includes(`phone=${RONALD}`), 'abre o WhatsApp do Ronald');
-check(ext.includes('Extrato da conta') && ext.includes('Calabresa') && ext.includes('Mussarela') && ext.includes('Acréscimo da conta (5%): R$ 5,00') && ext.includes('TOTAL A PAGAR: R$ 105,00'), 'extrato: pedidos, acréscimo de 5% e "TOTAL A PAGAR: R$ 105,00"');
+console.log('\n5) Extrato: só em imagem (o de texto foi tirado)');
+check(!(await adm.$('[data-cu="contaExtrato"], [data-cu="contaCopiar"]')) && await adm.isVisible(`[data-cu="contaImg"][data-tel="${RONALD}"]`), 'conta: só o botão "🖼️ Extrato em imagem" (sem extrato em texto nem copiar)');
 
 console.log('\n6) Fechar a conta');
 await adm.click(`[data-cu="contaFechar"][data-tel="${RONALD}"]`);

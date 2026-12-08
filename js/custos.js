@@ -9,11 +9,11 @@
 // =====================================================================
 import {
   db, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, onSnapshot, collection, query, where, writeBatch, Timestamp, serverTimestamp,
-} from './firebase-config.js?v=49';
-import * as U from './utils.js?v=49';
-import * as N from './notas.js?v=49';
-import * as C from './contas.js?v=49';
-import * as X from './extrato-img.js?v=49';
+} from './firebase-config.js?v=50';
+import * as U from './utils.js?v=50';
+import * as N from './notas.js?v=50';
+import * as C from './contas.js?v=50';
+import * as X from './extrato-img.js?v=50';
 
 const { esc, fmtBRL: brl } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -1423,9 +1423,7 @@ document.addEventListener('click', (e) => {
   if (a === 'grOlho') { GR.ocultar = !GR.ocultar; U.lsSet('pz_ocultar_graficos', GR.ocultar); desenharGraficos(); return; }
   if (a === 'contaVer') { CONTA_SEL = t.dataset.tel; renderContas(); return; }
   if (a === 'contaVoltar') { CONTA_SEL = ''; renderContas(); return; }
-  if (a === 'contaExtrato') { enviarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
   if (a === 'contaImg') { extratoImagem(t.dataset.tel, t.dataset.fech || '', t); return; }
-  if (a === 'contaCopiar') { copiarExtrato(t.dataset.tel, t.dataset.fech || ''); return; }
   if (a === 'contaFechar') { fecharConta(t.dataset.tel); return; }
   if (a === 'contaPago') { marcarPago(t.dataset.fech); return; }
   if (a === 'contaDesfazer') { desfazerFechamento(t.dataset.fech); return; }
@@ -1655,8 +1653,6 @@ function detalheConta(tel) {
       ${r.semFicha ? `<div class="cu-aviso">⚠️ ${r.semFicha} item(ns) sem ficha de custo: o custo está incompleto.</div>` : ''}
       ${r.peds.length ? `<div class="conta-botoes">
         <button type="button" class="btn btn-whats" data-cu="contaImg" data-tel="${esc(tel)}">🖼️ Extrato em imagem</button>
-        <button type="button" class="btn btn-sec" data-cu="contaExtrato" data-tel="${esc(tel)}">📄 Extrato em texto (WhatsApp)</button>
-        <button type="button" class="btn btn-sec" data-cu="contaCopiar" data-tel="${esc(tel)}">📋 Copiar extrato</button>
         <button type="button" class="btn btn-primario" data-cu="contaFechar" data-tel="${esc(tel)}">✅ Fechar conta</button></div>` : ''}
     </div>
     ${fechs.length ? `<h2 class="cu-h2">Contas fechadas</h2>${fechs.map((f) => `<div class="cartao conta-fech">
@@ -1664,21 +1660,11 @@ function detalheConta(tel) {
         <span class="tag ${f.pago ? 'tag-pago' : 'tag-apagar'}">${f.pago ? '✅ Pago' : '⏳ A receber'}</span></div>
       ${linhaRes('Total cobrado (com acréscimo)', `<b>${brl(f.total)}</b>`)}${linhaRes('Custo', brl(f.custo))}${linhaRes('Lucro', `<b class="${f.lucro < 0 ? 'neg' : 'okc'}">${brl(f.lucro)}</b>`)}
       <div class="conta-botoes">
-        <button type="button" class="btn btn-sec btn-peq" data-cu="contaImg" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">🖼️ Imagem</button>
-        <button type="button" class="btn btn-sec btn-peq" data-cu="contaExtrato" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📄 Texto</button>
-        <button type="button" class="btn btn-sec btn-peq" data-cu="contaCopiar" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">📋 Copiar</button>
+        <button type="button" class="btn btn-sec btn-peq" data-cu="contaImg" data-tel="${esc(tel)}" data-fech="${esc(f.id)}">🖼️ Extrato em imagem</button>
         <button type="button" class="btn btn-sec btn-peq" data-cu="contaPago" data-fech="${esc(f.id)}">${f.pago ? 'Marcar como não pago' : '✅ Marcar como pago'}</button>
         <button type="button" class="link link-perigo" data-cu="contaDesfazer" data-fech="${esc(f.id)}">Desfazer fechamento</button></div></div>`).join('')}` : ''}`;
 }
 
-function textoDaConta(tel, fechId) {
-  if (fechId) {
-    const f = C.CONTAS.fechamentos[fechId];
-    return f ? C.textoExtrato({ loja: ctx.S.loja, nome: f.nome, linhas: f.linhas || [], subtotal: f.subtotal, taxa: f.taxa, acrescimo: f.acrescimo, total: f.total, de: f.de, ate: f.ate, fechado: true }) : '';
-  }
-  const r = resumoConta(tel);
-  return C.textoExtrato({ loja: ctx.S.loja, ...r, fechado: false });
-}
 /** 🖼️ extrato da conta em imagem (aberta: pedido a pedido com os itens; fechada: as linhas guardadas no fechamento) */
 async function extratoImagem(tel, fechId, btn) {
   const txtBtn = btn?.textContent;
@@ -1716,15 +1702,7 @@ async function extratoImagem(tel, fechId, btn) {
     if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = txtBtn; }
   }
 }
-function enviarExtrato(tel, fechId) {
-  const txt = textoDaConta(tel, fechId);
-  if (!txt) return;
-  window.open(U.linkWhats(tel, txt), '_blank', 'noopener');
-}
-function copiarExtrato(tel, fechId) {
-  const txt = textoDaConta(tel, fechId);
-  navigator.clipboard?.writeText(txt).then(() => U.toast('Extrato copiado ✓'), () => U.toast('Não foi possível copiar.', 'erro-t'));
-}
+// (o extrato em texto foi tirado a pedido do Eduardo em 08/12/2026: fica só a imagem)
 function fecharConta(tel) {
   const r = resumoConta(tel);
   if (!r.peds.length) return;
