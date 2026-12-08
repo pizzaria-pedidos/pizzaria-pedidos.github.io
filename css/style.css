@@ -959,3 +959,14 @@ table.res.tr-tab small { color: var(--texto-2); }
 .ext-img { max-height: 60vh; overflow: auto; border: 1px solid var(--borda); border-radius: var(--raio-peq); background: #fff7ec; }
 .ext-img img { width: 100%; display: block; }
 .btn-comprovante { margin-top: 8px; }
+
+/* 🧴 Sachês (obrigatório na pizza) */
+.sache-dica { font-size: 0.82rem; color: var(--texto-2); padding: 6px 16px 0; }
+#mp-grupo-sache.falta .grupo-topo { box-shadow: inset 4px 0 0 var(--primaria); }
+#mp-grupo-sache.falta .grupo-topo p { color: var(--primaria); font-weight: 800; }
+.ic-sache { margin: 2px 0 10px; font-size: 0.86rem; font-weight: 700; color: var(--texto-2); }
+.ic-sache .chips { margin-top: 4px; }
+.ic-sache .chip { min-height: 32px; padding: 0 10px; font-size: 0.8rem; }
+.ic-sache.falta > span b { color: var(--primaria); }
+mark.sache { background: rgba(245, 158, 11, 0.16); color: inherit; font-weight: 700; padding: 0 4px; border-radius: 3px; }
+mark.sache.sache-nao { background: transparent; color: var(--texto-2); padding: 0; }

@@ -118,6 +118,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **06/12/2026 (2): corrigido o sumiço de gasto de transporte.** Com o painel aberto em dois aparelhos, um deles podia regravar a lista de transporte vazia por cima da do outro. Agora as listas são salvas sempre item por item. O gasto de R$ 36,03 (02/12) que sumiu precisa ser lançado de novo. Versão dos arquivos `?v=48`.
 - **08/12/2026: 🧾 Imagens para o cliente de conta.** Botão **🧾 Comprovante para Ronald** no pedido (imagem com o pedido e o total da conta até agora) e **🖼️ Extrato em imagem** na área 🤝 Contas (tabela do mês com dia, pizza/sabores e valor, total a pagar e o Pix). Versão dos arquivos `?v=49`.
 - **08/12/2026 (2):** tirado o extrato em texto (📄 texto e 📋 copiar) da área de Contas, a pedido do Eduardo: fica só o **🖼️ Extrato em imagem**. Versão dos arquivos `?v=50`.
+- **09/12/2026: 🧴 Sachês obrigatórios.** Na tela da pizza, depois da bebida, o cliente escolhe: Sem sachê, Só maionese, Só ketchup ou Maionese e ketchup (para evitar desperdício). Aparece no carrinho (dá para trocar), na mensagem do WhatsApp e no pedido do painel. Versão dos arquivos `?v=51`.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -249,6 +250,10 @@ Dica: salve o link como **mensagem rápida** no WhatsApp Business (ex.: `/cardap
   5. Logo abaixo, a tabela **📋 Dia a dia** (ou Mês a mês): pizzas, faturamento e lucro de cada dia, hoje em cima e marcado, e a linha **Total** no fim.
   - Faturamento = o que os clientes pagaram (com entrega e taxa do cartão). Lucro = como no Balanço (venda dos produtos − custo). Cancelados ficam de fora. Cliente de conta 📒: as pizzas contam no dia do pedido, e o dinheiro, no dia em que a conta fecha.
 - **📝 Cadastro do cliente:** em **Clientes**, a coluna **Cadastro** mostra o dia e a hora em que a pessoa pôs o número e o nome e entrou no cardápio (mesmo que ainda não tenha pedido). Toque no título da coluna para ordenar. Cadastros antigos sem essa data mostram a data do primeiro pedido. A ficha do cliente mostra "📝 Cadastrou-se em … às …".
+- **🧴 Sachês (obrigatório em cada pizza):**
+  - Na tela da pizza, depois da 🥤 Bebida, o cliente escolhe **🚫 Sem sachê**, **Só maionese**, **Só ketchup** ou **Maionese e ketchup**. Sem escolher, o botão fica "🧴 Escolha o sachê" e não deixa adicionar.
+  - No carrinho, cada pizza mostra o sachê escolhido e dá para trocar. Pizza sem sachê (ex.: carrinho antigo) não deixa finalizar até escolher.
+  - No painel, cada pizza mostra **🧴 Sachê: só ketchup** (ou "Sem sachê"); a mensagem do WhatsApp também leva. Vale também no 🏪 Pedido no balcão.
 - **🧾 Comprovante e extrato em imagem (cliente de conta 📒):**
   1. **A cada pedido:** no card do pedido do cliente de conta aparece o botão **🧾 Comprovante para Ronald**. Toque nele: aparece a imagem com o pedido (dia, pizza, sabores, valor), quantos pedidos estão na conta e o **total da conta até agora**.
   2. **No fim do mês:** 🔒 → **🤝 Contas** → **Abrir** no cliente → **🖼️ Extrato em imagem**: uma tabela com todos os pedidos (dia, o que pediu, valor), subtotal, acréscimo, **TOTAL A PAGAR** e a sua chave Pix. Nas **Contas fechadas** tem o botão **🖼️ Extrato em imagem** daquele fechamento. (Não há mais extrato em texto: só a imagem.)
@@ -436,5 +441,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=50` → `?v=51` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=51` → `?v=52` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

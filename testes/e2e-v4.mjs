@@ -36,6 +36,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -85,7 +86,7 @@ await cli.waitForSelector('.produto');
 
 // pedido de entrega normal
 await cli.click('#cardapio [data-produto="refri-2l"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#barra-carrinho');
 await cli.check('input[name="tipo"][value="entrega"]', { force: true });
@@ -101,7 +102,7 @@ check(msg.includes('*Cliente:* João Silva (Joãozinho)'), 'mensagem do WhatsApp
 
 await adm.waitForSelector('.pedido-card .pc-num', { timeout: 8000 });
 const apelidoSalvo = await adm.evaluate(async () => {
-  const m = await import('/js/firebase-config.js?v=50');
+  const m = await import('/js/firebase-config.js?v=51');
   return (await m.getDoc(m.doc(m.db, 'clientes', '5571999998888'))).data()?.apelido || '';
 });
 if (ANTIGAS) {
@@ -140,7 +141,7 @@ check(true, 'cliente: aparece "🏃 Hoje só retirada no local" sem recarregar')
 check((await adm.textContent('#btn-entrega-toggle')).includes('Só retirada'), 'painel: botão mudou para "Só retirada hoje · Ligar entrega"');
 await cli.screenshot({ path: `${shots}/02-topo-so-retirada.png` });
 await cli.click('#cardapio [data-produto="refri-lata"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#barra-carrinho');
 check(await cli.isDisabled('input[name="tipo"][value="entrega"]'), 'carrinho: opção Entrega bloqueada');
@@ -169,7 +170,7 @@ await cli.waitForSelector('.produto');
 await cli.waitForTimeout(800);
 check(await cli.isHidden('#aviso-retirada'), 'entrega religada: aviso some');
 await cli.click('#cardapio [data-produto="refri-lata"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#barra-carrinho');
 check(!(await cli.isDisabled('input[name="tipo"][value="entrega"]')), 'entrega religada: opção Entrega volta');
@@ -194,7 +195,7 @@ await adm.fill('#form-crud [data-tam="Grande"]', '35');
 await adm.click('#crud-salvar');
 await toastTem(adm, 'Salvo');
 const precos = await adm.evaluate(async () => {
-  const m = await import('/js/firebase-config.js?v=50');
+  const m = await import('/js/firebase-config.js?v=51');
   return (await m.getDoc(m.doc(m.db, 'sabores', 'calabresa'))).data().precos;
 });
 check(precos.Grande === 35, 'preço da Grande salvo (R$ 35)');

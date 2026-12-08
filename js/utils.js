@@ -404,3 +404,19 @@ export function trocoDe(p) {
   if (!p || p.pagamento !== 'dinheiro' || !(p.troco > 0)) return null;
   return round2(p.troco - valorRecebido(p));
 }
+
+/**
+ * 🧴 Sachês (maionese / ketchup) — escolha OBRIGATÓRIA em cada pizza (desde 09/12/2026, para evitar desperdício).
+ * Fica no item do pedido: it.sache = 'nenhum' | 'maionese' | 'ketchup' | 'ambos' (pedidos antigos não têm).
+ */
+export const SACHES = [
+  ['nenhum', '🚫 Sem sachê'],
+  ['maionese', 'Só maionese'],
+  ['ketchup', 'Só ketchup'],
+  ['ambos', 'Maionese e ketchup'],
+];
+export function textoSache(v) {
+  if (!v) return '';
+  if (v === 'nenhum') return 'Sem sachê';
+  return `Sachê: ${{ maionese: 'só maionese', ketchup: 'só ketchup', ambos: 'maionese e ketchup' }[v] || v}`;
+}

@@ -4,15 +4,15 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=50';
+} from './firebase-config.js?v=51';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=50';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=50';
-import * as C from './contas.js?v=50';
-import * as X from './extrato-img.js?v=50';
+import * as U from './utils.js?v=51';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=51';
+import * as C from './contas.js?v=51';
+import * as X from './extrato-img.js?v=51';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -337,6 +337,7 @@ function itensHTML(itens) {
     if (it.sabores?.length) det.push(`<span class="det">Sabores: ${it.sabores.map((s) => `<mark class="sabor">${esc(s.nome)}</mark>`).join(' ')}</span>`);
     if (it.borda) det.push(`<span class="det">Borda: <mark class="borda">${esc(it.borda.nome)}</mark></span>`);
     if (it.adicionais?.length) det.push(`<span class="det">${esc(`Adicionais: ${it.adicionais.map((a) => `${a.qtd}x ${a.nome}`).join(', ')}`)}</span>`);
+    if (it.sache) det.push(`<span class="det"><mark class="sache${it.sache === 'nenhum' ? ' sache-nao' : ''}">🧴 ${esc(U.textoSache(it.sache))}</mark></span>`);
     if (it.obs) det.push(`<span class="det"><mark class="obs">⚠️ Obs: ${esc(it.obs)}</mark></span>`);
     return `<li><b>${it.qtd}x ${esc(it.nome)}</b> — ${fmtBRL(it.total)}${det.join('')}</li>`;
   }).join('')}</ul>`;

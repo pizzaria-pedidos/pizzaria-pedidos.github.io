@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=50';
+const V = 'v=51';
 const shots = path.join(DIR, 'shots-cartao');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -33,6 +33,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -89,7 +90,7 @@ await cli.waitForSelector('.produto');
 await cli.click('#cardapio [data-produto="pizza-grande"]');
 await cli.click('[data-sabor="calabresa"]');
 await cli.click('[data-beb="refri-2l"][data-d="1"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#tela-carrinho label', { hasText: 'Retirar no local' }).click();
 const sem = br(await cli.textContent('#resumo'));
@@ -134,7 +135,7 @@ console.log('\n5) Pedido no Pix não tem taxa');
 await cli.goto(`${SITE}/index.html`);
 await cli.waitForSelector('.produto');
 await cli.click('#cardapio [data-produto="refri-lata"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#pagamentos label', { hasText: 'Pix' }).click();
 await cli.click('#btn-finalizar');
@@ -151,7 +152,7 @@ await toastTem(adm, 'salvos');
 await cli.goto(`${SITE}/index.html`);
 await cli.waitForSelector('.produto');
 await cli.click('#cardapio [data-produto="refri-lata"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#pagamentos label', { hasText: 'Cartão' }).click();
 check(!(await cli.isVisible('#info-cartao')) && !br(await cli.textContent('#resumo')).includes('Taxa do cartão'), 'taxa vazia: cartão sem taxa e sem aviso');
@@ -161,7 +162,7 @@ console.log('\n7) 🪙 Troco calculado sozinho (dinheiro)');
 await cli.click('#tela-carrinho .tela-topo [data-fechar]');
 await cli.click('#cardapio [data-produto="pizza-grande"]');
 await cli.click('[data-sabor="calabresa"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#tela-carrinho label', { hasText: 'Retirar no local' }).click();
 await cli.locator('#pagamentos label', { hasText: 'Dinheiro' }).click();

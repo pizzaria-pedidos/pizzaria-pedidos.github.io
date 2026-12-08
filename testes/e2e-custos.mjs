@@ -32,6 +32,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => { pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`)); };
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -136,14 +137,14 @@ await cli.click('#cardapio [data-produto="pizza-grande"]');
 await cli.click('[data-sabor="calabresa"]');
 await cli.click('[data-sabor="frango-catupiry"]');
 await cli.click('[data-borda="catupiry"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#cardapio [data-produto="pizza-media"]');
 await cli.click('[data-sabor="calabresa"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#cardapio [data-produto="refri-2l"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#barra-carrinho');
 await cli.check('input[name="tipo"][value="entrega"]', { force: true });
@@ -167,7 +168,7 @@ check(bal.includes('82,17'), 'dinheiro do lucro R$ 82,17');
 check(bal.includes('Taxas de entrega') && bal.includes('5,00'), 'taxa de entrega à parte');
 check(!bal.includes('ainda não têm o custo gravado'), 'custo gravado automaticamente ao chegar o pedido');
 const salvo = await adm.evaluate(async () => {
-  const m = await import('/js/firebase-config.js?v=50');
+  const m = await import('/js/firebase-config.js?v=51');
   const s = await m.getDocs(m.collection(m.db, 'custosPedidos'));
   return s.docs.map((d) => d.data().custo);
 });
@@ -211,7 +212,7 @@ console.log('\nSegurança: cliente não lê custos');
 await cli.goto(`${SITE}/index.html`);
 await cli.waitForSelector('.produto');
 const tentar = (col, id) => cli.evaluate(async ([col, id]) => {
-  const m = await import('/js/firebase-config.js?v=50');
+  const m = await import('/js/firebase-config.js?v=51');
   try { if (id) await m.getDoc(m.doc(m.db, col, id)); else await m.getDocs(m.collection(m.db, col)); return 'permitido'; } catch (e) { return e.code; }
 }, [col, id]);
 check((await tentar('custos', 'fichas')) === 'permission-denied', 'cliente não lê custos/fichas');
@@ -239,7 +240,7 @@ await pc.click('[data-cu="ficha"][data-v="sabores"]');
 await pc.screenshot({ path: `${shots}/09-pc-sabores.png`, fullPage: true });
 
 console.log('\nTamanho desligado (Média) some da área de custos');
-await pc.evaluate(async () => { const m = await import('/js/firebase-config.js?v=50'); await m.updateDoc(m.doc(m.db, 'produtos', 'pizza-media'), { disponivel: false }); });
+await pc.evaluate(async () => { const m = await import('/js/firebase-config.js?v=51'); await m.updateDoc(m.doc(m.db, 'produtos', 'pizza-media'), { disponivel: false }); });
 await pc.waitForTimeout(1200);
 await pc.click('[data-cu="tab"][data-v="lucro"]');
 let txt = await pc.textContent('#cu-corpo');

@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=50';
+const V = 'v=51';
 const shots = path.join(DIR, 'shots-balcao');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -33,6 +33,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -99,7 +100,7 @@ check(!(await bal.isVisible('#btn-trocar')) && !(await bal.isVisible('nav.abas')
 await bal.click('#cardapio [data-produto="pizza-grande"]');
 await bal.click('[data-sabor="calabresa"]');
 await bal.click('[data-beb="refri-2l"][data-d="1"]');
-await bal.click('#mp-fin');
+await escolherSache(bal); await bal.click('#mp-fin');
 await bal.waitForSelector('#tela-carrinho:not([hidden])');
 check(await bal.isChecked('input[name="tipo"][value="retirada"]'), 'começa em "Retirar no local"');
 await bal.locator('#pagamentos label', { hasText: 'Dinheiro' }).click();
@@ -132,7 +133,7 @@ check((await bal.inputValue('#bc-nome')) === 'João Balcão' && (await bal.textC
 await bal.click('#bc-btn');
 await bal.waitForSelector('#app:not([hidden]) .produto');
 await bal.click('#cardapio [data-produto="refri-lata"]');
-await bal.click('#mp-fin');
+await escolherSache(bal); await bal.click('#mp-fin');
 await bal.waitForSelector('#tela-carrinho:not([hidden])');
 await bal.locator('#pagamentos label', { hasText: 'Pix' }).click();
 await bal.click('#btn-finalizar');
@@ -148,7 +149,7 @@ await bal.click('#bc-btn');
 await bal.waitForSelector('#app:not([hidden]) .produto');
 check((await bal.textContent('#faixa-balcao')).includes('sem WhatsApp'), 'faixa: "sem WhatsApp"');
 await bal.click('#cardapio [data-produto="refri-lata"]');
-await bal.click('#mp-fin');
+await escolherSache(bal); await bal.click('#mp-fin');
 await bal.waitForSelector('#tela-carrinho:not([hidden])');
 await bal.locator('#pagamentos label', { hasText: 'Pix' }).click();
 await bal.click('#btn-finalizar');
@@ -183,7 +184,7 @@ await bal.fill('#bc-nome', 'Cliente Tarde');
 await bal.click('#bc-btn');
 await bal.waitForSelector('#app:not([hidden]) .produto');
 await bal.click('#cardapio [data-produto="refri-lata"]');
-await bal.click('#mp-fin');
+await escolherSache(bal); await bal.click('#mp-fin');
 await bal.waitForSelector('#tela-carrinho:not([hidden])');
 await bal.locator('#pagamentos label', { hasText: 'Pix' }).click();
 check(br(await bal.textContent('#resumo')).includes('Loja fechada pelo horário') && !(await bal.isDisabled('#btn-finalizar')), 'aviso "⚠️ Loja fechada pelo horário…" e o botão continua liberado');
@@ -199,7 +200,7 @@ await comum.fill('#id-nome', 'Maria Comum');
 await comum.click('#id-btn');
 await comum.waitForSelector('.produto');
 await comum.click('#cardapio [data-produto="refri-lata"]');
-await comum.click('#mp-fin');
+await escolherSache(comum); await comum.click('#mp-fin');
 await comum.waitForSelector('#tela-carrinho:not([hidden])');
 check(await comum.isDisabled('#btn-finalizar'), 'cliente comum, pelo link: continua bloqueado fora do horário');
 

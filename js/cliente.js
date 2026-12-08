@@ -4,8 +4,8 @@
 import {
   app, db, configurado, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, limit,
   runTransaction, serverTimestamp,
-} from './firebase-config.js?v=50';
-import * as U from './utils.js?v=50';
+} from './firebase-config.js?v=51';
+import * as U from './utils.js?v=51';
 
 const { esc, fmtBRL } = U;
 // 🏪 Modo balcão: o dono, logado no painel, faz o pedido pelo cliente que está na porta (ou no telefone).
@@ -576,7 +576,7 @@ function abrirProduto(id, saborInicial = '') {
   const semBordaReal = bordas.find((b) => !b.preco);
   const bebidas = pizza ? bebidasParaPizza() : [];
   S.m = {
-    p, pizza, sabores: [], adic: {}, bebidas, beb: {}, qtd: 1, obs: '', buscaSabor: '',
+    p, pizza, sabores: [], adic: {}, bebidas, beb: {}, qtd: 1, obs: '', buscaSabor: '', sache: '',
     bordas: semBordaReal || !bordas.length ? bordas : [{ id: '', nome: 'Sem borda', preco: 0 }, ...bordas],
     bordaId: semBordaReal ? semBordaReal.id : '',
     adics,
@@ -618,7 +618,12 @@ function abrirProduto(id, saborInicial = '') {
         ${bebidas.length ? `<section class="grupo">
           <div class="grupo-topo"><div><h3>🥤 Bebida</h3></div></div>
           <div class="lista-opcoes" id="mp-bebidas"></div>
-        </section>` : ''}` : ''}
+        </section>` : ''}
+        <section class="grupo" id="mp-grupo-sache">
+          <div class="grupo-topo"><div><h3>🧴 Sachês</h3><p>Obrigatório · escolha 1</p></div></div>
+          <div class="lista-opcoes" id="mp-saches"></div>
+          <p class="sache-dica">Escolha só o que for usar 😉 Assim a gente evita desperdício.</p>
+        </section>` : ''}
       <section class="grupo">
         <div class="grupo-topo"><div><h3>${pizza ? 'Observação da pizza' : 'Observação'}</h3><p>Opcional</p></div></div>
         <div class="mp-obs"><textarea id="mp-obs" maxlength="140" placeholder="${pizza ? 'Ex.: sem cebola, bem assada…' : 'Ex.: bem gelado'}" aria-label="Observação"></textarea></div>
@@ -718,13 +723,24 @@ function renderMontagem() {
       </div>`;
     }).join('');
   }
+  if ($('#mp-saches')) {
+    $('#mp-saches').innerHTML = U.SACHES.map(([k, t]) => {
+      const sel = S.m.sache === k;
+      return `<button type="button" class="opcao radio${sel ? ' sel' : ''}" data-sache="${k}" aria-pressed="${sel}">
+        <span class="opcao-txt"><strong>${esc(t)}</strong></span><span class="marcador" aria-hidden="true"></span></button>`;
+    }).join('');
+    // já escolheu o sabor, falta o sachê: destaca a seção
+    $('#mp-grupo-sache').classList.toggle('falta', !!S.m.sabores.length && !S.m.sache);
+  }
   $('#mp-qtd').textContent = S.m.qtd;
   $('[data-qtd="-1"]', $('#mp-sheet')).disabled = S.m.qtd <= 1;
   const btn = $('#mp-add');
-  const falta = pizza && !S.m.sabores.length;
+  const semSabor = pizza && !S.m.sabores.length;
+  const semSache = pizza && !S.m.sache;
+  const falta = semSabor || semSache;
   const total = U.round2(precoMontagem() * S.m.qtd + (pizza ? precoBebidas() : 0));
   btn.disabled = falta;
-  btn.textContent = falta ? 'Escolha um sabor' : `Adicionar · ${fmtBRL(total)}`;
+  btn.textContent = semSabor ? 'Escolha um sabor' : semSache ? '🧴 Escolha o sachê' : `Adicionar · ${fmtBRL(total)}`;
   const fin = $('#mp-fin');
   fin.disabled = falta;
   fin.textContent = 'Adicionar e finalizar ➜';
@@ -733,7 +749,7 @@ function renderMontagem() {
 $('#modal-produto').addEventListener('click', (e) => {
   if (e.target.id === 'modal-produto' || e.target.closest('[data-fechar]')) return fecharCamada();
   if (!S.m) return;
-  const t = e.target.closest('[data-sabor],[data-borda],[data-adic],[data-beb],[data-qtd],#mp-add,#mp-fin');
+  const t = e.target.closest('[data-sabor],[data-borda],[data-adic],[data-beb],[data-sache],[data-qtd],#mp-add,#mp-fin');
   if (!t || t.disabled) return;
   if (t.dataset.sabor != null) {
     const id = t.dataset.sabor;
@@ -742,6 +758,8 @@ $('#modal-produto').addEventListener('click', (e) => {
     if (i >= 0) S.m.sabores.splice(i, 1);
     else if (max === 1) S.m.sabores = [id];
     else if (S.m.sabores.length < max) S.m.sabores.push(id);
+  } else if (t.dataset.sache != null) {
+    S.m.sache = t.dataset.sache;
   } else if (t.dataset.borda != null) {
     S.m.bordaId = t.dataset.borda;
   } else if (t.dataset.adic != null) {
@@ -782,7 +800,7 @@ function adicionarAoCarrinho(finalizar = false) {
 
   const igual = !pizza && S.carrinho.find((it) => it.produtoId === p.id && it.tipo === 'simples' && (it.obs || '') === obs);
   if (igual) igual.qtd = Math.min(50, igual.qtd + qtd);
-  else S.carrinho.push({ uid: novoUid(), produtoId: p.id, ...bruto, ...calc, obs, qtd });
+  else S.carrinho.push({ uid: novoUid(), produtoId: p.id, ...bruto, ...calc, obs, qtd, ...(pizza ? { sache: S.m.sache } : {}) });
   // bebidas escolhidas na tela da pizza: cada uma vira uma linha simples no carrinho
   let nBeb = 0;
   if (pizza) {
@@ -916,6 +934,11 @@ function detalhesItem(it) {
   if (it.obs) d.push(`Obs: ${it.obs}`);
   return d;
 }
+/** 🧴 no carrinho: o sachê de cada pizza, e dá para trocar (obrigatório) */
+function sacheCarrinhoHTML(it) {
+  if (it.tipo !== 'pizza') return '';
+  return `<div class="ic-sache${it.sache ? '' : ' falta'}"><span>🧴 Sachês${it.sache ? '' : ' <b>· escolha 1</b>'}</span><div class="chips">${U.SACHES.map(([k, t]) => `<button type="button" class="chip ${it.sache === k ? 'on' : ''}" data-ic-sache="${k}" data-uid="${it.uid}">${esc(t)}</button>`).join('')}</div></div>`;
+}
 
 function estadoFinalizar() {
   const st = U.statusLoja(S.loja);
@@ -924,6 +947,7 @@ function estadoFinalizar() {
   if (!st.aberta && !BALCAO) return { ok: false, texto: st.abre ? `Loja fechada — abrimos ${st.abre}` : 'Loja fechada no momento' };
   if (S.checkout.tipo === 'entrega' && bairroEscolhido()?.fora) return { ok: false, texto: 'Não entregamos nesse bairro' };
   if (S.carrinho.some((it) => it.indisponivel)) return { ok: false, texto: 'Remova os itens indisponíveis' };
+  if (S.carrinho.some((it) => it.tipo === 'pizza' && !it.sache)) return { ok: false, texto: '🧴 Escolha o sachê da pizza' };
   if (S.loja.pedidoMinimo && subtotal() < S.loja.pedidoMinimo) return { ok: false, texto: `Pedido mínimo: ${fmtBRL(S.loja.pedidoMinimo)}` };
   return { ok: true, texto: BALCAO ? '✅ Registrar pedido' : 'Finalizar pedido no WhatsApp' };
 }
@@ -937,6 +961,7 @@ function renderCarrinho() {
       <div class="item-carrinho${it.indisponivel ? ' indisp' : ''}">
         <div class="ic-topo"><span>${it.qtd}x ${esc(it.nome)}</span><span>${fmtBRL(it.precoUnit * it.qtd)}</span></div>
         <ul class="ic-detalhes">${detalhesItem(it).map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
+        ${sacheCarrinhoHTML(it)}
         ${it.indisponivel ? '<p class="erro" style="margin-bottom:8px">Este item não está mais disponível. Remova para continuar.</p>' : ''}
         <div class="ic-acoes">
           <div class="qtd qtd-peq">
@@ -998,6 +1023,13 @@ function renderCarrinho() {
 
 $('#tela-carrinho').addEventListener('click', (e) => {
   if (e.target.closest('[data-fechar]')) return fecharCamada();
+  const sc = e.target.closest('[data-ic-sache]');
+  if (sc) {
+    const it = S.carrinho.find((x) => x.uid === sc.dataset.uid);
+    if (it) it.sache = sc.dataset.icSache;
+    salvarCarrinho(); renderCarrinho();
+    return;
+  }
   const q = e.target.closest('[data-item]');
   if (q) {
     const it = S.carrinho.find((x) => x.uid === q.dataset.item);
@@ -1073,6 +1105,7 @@ function montarPedido() {
       borda: it.borda || null,
       adicionais: it.adicionais || [],
       obs: it.obs || '',
+      ...(it.tipo === 'pizza' && it.sache ? { sache: it.sache } : {}),
       qtd: it.qtd,
       precoUnit: it.precoUnit,
       total: U.round2(it.precoUnit * it.qtd),
@@ -1153,6 +1186,7 @@ function montarMensagem(p, info) {
     if (it.sabores.length) L.push(`   • Sabores: ${it.sabores.map((s) => s.nome).join(', ')}`);
     if (it.borda) L.push(`   • Borda: ${it.borda.nome}${it.borda.preco ? ` (+${fmtBRL(it.borda.preco)})` : ''}`);
     if (it.adicionais.length) L.push(`   • Adicionais: ${it.adicionais.map((a) => `${a.qtd}x ${a.nome} (+${fmtBRL(a.preco * a.qtd)})`).join(', ')}`);
+    if (it.sache) L.push(`   • 🧴 ${U.textoSache(it.sache)}`);
     if (it.obs) L.push(`   • Obs: ${it.obs}`);
   });
   L.push(SEP, '');
@@ -1309,7 +1343,7 @@ $('#lista-pedidos').addEventListener('click', (e) => {
   if (!cardapioCarregado()) { U.toast('Aguarde o cardápio carregar…'); return; }
   let fora = 0;
   for (const it of p.itens) {
-    const novo = { uid: novoUid(), produtoId: it.produtoId, sabores: it.sabores || [], borda: it.borda || null, adicionais: it.adicionais || [], obs: it.obs || '', qtd: it.qtd };
+    const novo = { uid: novoUid(), produtoId: it.produtoId, sabores: it.sabores || [], borda: it.borda || null, adicionais: it.adicionais || [], obs: it.obs || '', qtd: it.qtd, ...(it.sache ? { sache: it.sache } : {}) };
     const r = recalcular(novo);
     if (!r) { fora++; continue; }
     if (r.borda && !r.borda.preco && /sem borda/i.test(r.borda.nome)) r.borda = null;

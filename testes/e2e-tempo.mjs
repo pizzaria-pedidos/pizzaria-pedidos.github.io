@@ -32,6 +32,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -87,7 +88,7 @@ async function pedir(tipo) {
   await cli.goto(`${SITE}/index.html`);
   await cli.waitForSelector('.produto');
   await cli.click('#cardapio [data-produto="refri-lata"]');
-  await cli.click('#mp-add');
+  await escolherSache(cli); await cli.click('#mp-add');
   await cli.waitForSelector('#modal-produto', { state: 'hidden' });
   await cli.click('#barra-carrinho');
   await cli.check(`input[name="tipo"][value="${tipo}"]`, { force: true });

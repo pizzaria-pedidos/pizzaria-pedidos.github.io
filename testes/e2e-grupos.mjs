@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=50';
+const V = 'v=51';
 const shots = path.join(DIR, 'shots-grupos');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -34,6 +34,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 const sabor = (pg, id) => pg.evaluate(async ([id, V]) => {
@@ -126,6 +127,7 @@ await cli.screenshot({ path: `${shots}/02-cliente-sabores.png`, fullPage: true }
 await cli.click('[data-sabor-cardapio="calabresa"]');
 await cli.waitForSelector('#mp-sabores .opcao');
 check(await cli.$eval('[data-sabor="calabresa"]', (b) => b.classList.contains('sel')), 'tocar no sabor abre a pizza com ele já escolhido');
+await escolherSache(cli);
 check((await cli.textContent('#mp-add')).includes('35,00'), 'botão "Adicionar · R$ 35,00"');
 const cabec = await cli.$$eval('#mp-sabores .opcao-grupo', (els) => els.map((e) => e.textContent));
 check(cabec.some((t) => t.includes('Tradicionais')) && cabec.some((t) => t.includes('Especiais')), `modal separa por grupo (${cabec.join(' | ')})`);

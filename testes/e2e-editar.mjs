@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=50';
+const V = 'v=51';
 const shots = path.join(DIR, 'shots-editar');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -45,6 +45,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 const fichas = (pg) => pg.evaluate(async (V) => {
@@ -102,7 +103,7 @@ await cli.waitForSelector('.produto');
 await cli.click('#cardapio [data-produto="pizza-grande"]');
 await cli.click('[data-sabor="calabresa"]');
 await cli.fill('#mp-obs', 'Sem cebola, bem assada').catch(() => {});
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#tela-carrinho label', { hasText: 'Retirar no local' }).click();
 await cli.locator('#pagamentos label', { hasText: 'Pix' }).click();
@@ -205,7 +206,7 @@ await cli.waitForSelector('.produto');
 await cli.waitForFunction(() => JSON.parse(localStorage.getItem('pz_cliente') || '{}').tel === '5571988887777', null, { timeout: 8000 }).catch(() => {});
 check(await cli.evaluate(() => JSON.parse(localStorage.getItem('pz_cliente')).tel) === '5571988887777', 'aparelho do cliente agora usa 5571988887777');
 await cli.click('#cardapio [data-produto="refri-lata"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 await cli.locator('#pagamentos label', { hasText: 'Pix' }).click();
 await cli.click('#btn-finalizar');
@@ -227,7 +228,7 @@ check(true, 'primeira vez: "⚠️ Confira o seu número…"');
 await dono.click('#id-btn');
 await dono.waitForSelector('.produto');
 await dono.click('#cardapio [data-produto="refri-lata"]');
-await dono.click('#mp-fin');
+await escolherSache(dono); await dono.click('#mp-fin');
 await dono.waitForSelector('#tela-carrinho:not([hidden])');
 await dono.locator('#tela-carrinho label', { hasText: 'Retirar no local' }).click().catch(() => {});
 await dono.locator('#pagamentos label', { hasText: 'Pix' }).click();

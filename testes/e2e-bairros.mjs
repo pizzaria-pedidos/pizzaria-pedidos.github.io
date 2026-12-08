@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=50';
+const V = 'v=51';
 const shots = path.join(DIR, 'shots-bairros');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -33,6 +33,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -114,7 +115,7 @@ async function carrinhoComRefri() {
   await cli.goto(`${SITE}/index.html`);
   await cli.waitForSelector('.produto');
   await cli.click('#cardapio [data-produto="refri-2l"]');
-  await cli.click('#mp-fin');
+  await escolherSache(cli); await cli.click('#mp-fin');
   await cli.waitForSelector('#tela-carrinho:not([hidden])');
 }
 await carrinhoComRefri();
@@ -204,7 +205,7 @@ const st = await cli.textContent('#status-loja');
 if (hh >= 2) check(st.includes(`Fechada · abre hoje às ${hh}h`), `antes do horário: "${st}"`);
 else check(st.startsWith('Fechada'), `antes do horário: "${st}"`);
 await cli.click('#cardapio [data-produto="refri-2l"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 check(await cli.isDisabled('#btn-finalizar') && (await cli.textContent('#btn-finalizar')).includes('Loja fechada'), 'botão de finalizar bloqueado: "Loja fechada — abrimos …"');
 

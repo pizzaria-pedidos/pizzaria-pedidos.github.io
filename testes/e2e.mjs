@@ -36,6 +36,7 @@ async function prepararContexto(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (page, nome) => {
   page.on('pageerror', (e) => erros.push(`[${nome}] ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') erros.push(`[${nome}] console: ${m.text()}`); });
@@ -104,13 +105,14 @@ check((await cli.textContent('#mp-contador')) === '3 de 3 escolhidos', 'contador
 check(await cli.isDisabled('[data-sabor="atum"]'), 'bloqueia 4º sabor');
 await cli.click('[data-borda="catupiry"]');
 await cli.fill('#mp-obs', 'sem cebola');
+await escolherSache(cli);
 check((await cli.textContent('#mp-add')).includes('66,00'), 'preço = sabor mais caro (58) + borda (8) = 66');
 await cli.screenshot({ path: `${shots}/03-montagem.png` });
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 await cli.click('#cardapio [data-produto="refri-2l"]');
 await cli.click('[data-qtd="1"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 check((await cli.textContent('#barra-carrinho')).includes('3 itens'), 'barra do carrinho: 3 itens');
 await cli.click('#barra-carrinho');
@@ -207,7 +209,7 @@ await adm.click('#btn-loja-toggle');
 await cli.waitForFunction(() => document.getElementById('status-loja').textContent.startsWith('Fechada'), null, { timeout: 8000 });
 check(true, 'cliente mostra "Fechada"');
 await cli.click('#cardapio [data-produto="refri-lata"]');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await cli.click('#barra-carrinho');
 check(await cli.isDisabled('#btn-finalizar') && (await cli.textContent('#btn-finalizar')).includes('fechada'), 'finalizar bloqueado com loja fechada');
 await cli.screenshot({ path: `${shots}/08-fechada.png` });
@@ -220,15 +222,15 @@ check(st.includes('Saiu para entrega'), '✅ Pedido pronto → Saiu para entrega
 
 console.log('\nRegras de segurança (como cliente anônimo)');
 const tentar = (fn) => cli.evaluate(fn).catch((e) => 'ERRO ' + e.message);
-const r1 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=50'); try { await m.getDocs(m.collection(m.db, 'pedidos')); return 'permitido'; } catch (e) { return e.code; } });
+const r1 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=51'); try { await m.getDocs(m.collection(m.db, 'pedidos')); return 'permitido'; } catch (e) { return e.code; } });
 check(r1 === 'permission-denied', `listar todos os pedidos negado (${r1})`);
-const r2 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=50'); try { await m.updateDoc(m.doc(m.db, 'clientes', '5571999998888'), { totalPedidos: 100 }); return 'permitido'; } catch (e) { return e.code; } });
+const r2 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=51'); try { await m.updateDoc(m.doc(m.db, 'clientes', '5571999998888'), { totalPedidos: 100 }); return 'permitido'; } catch (e) { return e.code; } });
 check(r2 === 'permission-denied', `cliente inflar totalPedidos negado (${r2})`);
-const r3 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=50'); try { await m.setDoc(m.doc(m.db, 'produtos', 'hack'), { nome: 'x' }); return 'permitido'; } catch (e) { return e.code; } });
+const r3 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=51'); try { await m.setDoc(m.doc(m.db, 'produtos', 'hack'), { nome: 'x' }); return 'permitido'; } catch (e) { return e.code; } });
 check(r3 === 'permission-denied', `cliente editar cardápio negado (${r3})`);
-const r4 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=50'); try { await m.addDoc(m.collection(m.db, 'pedidos'), { numero: 999, status: 'concluido' }); return 'permitido'; } catch (e) { return e.code; } });
+const r4 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=51'); try { await m.addDoc(m.collection(m.db, 'pedidos'), { numero: 999, status: 'concluido' }); return 'permitido'; } catch (e) { return e.code; } });
 check(r4 === 'permission-denied', `pedido forjado negado (${r4})`);
-const r5 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=50'); try { await m.getDocs(m.collection(m.db, 'clientes')); return 'permitido'; } catch (e) { return e.code; } });
+const r5 = await tentar(async () => { const m = await import('/js/firebase-config.js?v=51'); try { await m.getDocs(m.collection(m.db, 'clientes')); return 'permitido'; } catch (e) { return e.code; } });
 check(r5 === 'permission-denied', `listar clientes negado (${r5})`);
 
 // Link personalizado ?tel= num celular "novo"

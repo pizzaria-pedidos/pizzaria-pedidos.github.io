@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=50';
+const V = 'v=51';
 const shots = path.join(DIR, 'shots-bebida');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -33,6 +33,7 @@ async function ctxNovo(opts) {
   return ctx;
 }
 const erros = [];
+const escolherSache = async (pg) => { const b = await pg.$('#mp-saches [data-sache="nenhum"]'); if (b && !(await pg.$('#mp-saches .sel'))) await b.click(); };   // 🧴 obrigatório desde a v51
 const vigiar = (pg, n) => pg.on('pageerror', (e) => erros.push(`[${n}] ${e.message}`));
 const toastTem = (pg, t) => pg.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), t, { timeout: 8000 });
 
@@ -79,9 +80,10 @@ await cli.waitForSelector('#mp-bebidas');
 const bebs = await cli.$$eval('#mp-bebidas .opcao strong', (els) => els.map((e) => e.textContent));
 check(bebs.join('|') === 'Refrigerante lata 350ml|Refrigerante 2L', `só as bebidas da categoria Bebidas (${bebs.join(', ')})`);
 const ordem = await cli.$$eval('#mp-sheet .grupo h3', (els) => els.map((e) => e.textContent.trim()));
-check(ordem.join('|') === 'Sabores|Borda|Adicionais|🥤 Bebida|Observação da pizza', `ordem: ${ordem.join(' → ')}`);
+check(ordem.join('|') === 'Sabores|Borda|Adicionais|🥤 Bebida|🧴 Sachês|Observação da pizza', `ordem: ${ordem.join(' → ')}`);
 check(await cli.isDisabled('#mp-add') && await cli.isDisabled('#mp-fin'), 'sem sabor: os dois botões ficam bloqueados');
 await cli.click('[data-sabor="calabresa"]');
+await escolherSache(cli);
 const pizzaV = reais(await cli.textContent('#mp-add'));
 check(pizzaV > 0, `pizza Calabresa: R$ ${pizzaV}`);
 await cli.click('[data-beb="refri-2l"][data-d="1"]');
@@ -96,7 +98,7 @@ await cli.screenshot({ path: `${shots}/01-pizza-com-bebida.png` });
 check(await cli.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem rolagem para o lado');
 
 console.log('\n2) "Adicionar" põe pizza e bebidas no carrinho');
-await cli.click('#mp-add');
+await escolherSache(cli); await cli.click('#mp-add');
 await toastTem(cli, 'Pizza e 3 bebidas no carrinho');
 await cli.waitForSelector('#modal-produto', { state: 'hidden' });
 check((await cli.textContent('#barra-carrinho')).includes('4 itens'), 'barra do carrinho: 4 itens');
@@ -107,7 +109,7 @@ await cli.waitForSelector('#mp-bebidas');
 check(await cli.$$eval('#mp-bebidas [data-d="-1"]', (b) => b.every((x) => x.disabled)), 'nova pizza começa sem bebida marcada');
 await cli.click('[data-sabor="mussarela"]');
 await cli.click('[data-beb="refri-2l"][data-d="1"]');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 check(await cli.isVisible('#btn-finalizar'), 'tela de finalizar aberta direto');
 const cart = await cli.evaluate(() => JSON.parse(localStorage.getItem('pz_carrinho')));
@@ -157,7 +159,7 @@ console.log('\n5) Produto simples também tem "Adicionar e finalizar"');
 await cli.click('#cardapio [data-produto="molho-alho"]');
 await cli.waitForSelector('#mp-fin');
 check(!(await cli.$('#mp-bebidas')), 'sem lista de bebidas fora da pizza');
-await cli.click('#mp-fin');
+await escolherSache(cli); await cli.click('#mp-fin');
 await cli.waitForSelector('#tela-carrinho:not([hidden])');
 check(true, 'abre o carrinho');
 
