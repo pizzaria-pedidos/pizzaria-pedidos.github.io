@@ -7,7 +7,7 @@ const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRI
 const DIR = path.dirname(new URL(import.meta.url).pathname);
 const SITE = 'http://127.0.0.1:5500';
 const FB = path.join(DIR, 'node_modules/firebase');
-const V = 'v=51';
+const V = 'v=52';
 const shots = path.join(DIR, 'shots-painel');
 fs.mkdirSync(shots, { recursive: true });
 let ok = 0, falhas = 0;
@@ -191,6 +191,24 @@ check(decodeURIComponent(a.href.split('text=')[1]).length > 10, 'mensagem do avi
 await adm.waitForSelector('[data-informar]');
 const am = await adm.$eval('[data-informar]', (el) => ({ href: el.href, target: el.target }));
 check(am.href.startsWith('https://api.whatsapp.com/send') && am.target === '_blank', 'celular: continua abrindo o aplicativo do WhatsApp');
+
+console.log('\n9) ◀ ▶ trocar de dia sem abrir o calendário');
+const isoDia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+await adm.click('[data-view="pedidos"]');
+await adm.waitForSelector('.pedido-card');
+const nCards = (await adm.$$('.pedido-card')).length;
+check(await adm.inputValue('#f-data') === isoDia(0) && await adm.isDisabled('#f-data-prox') && !(await adm.isVisible('#f-data-hoje')), 'hoje: ▶ desligado (não vai para o futuro) e sem o botão "Hoje"');
+await adm.click('#f-data-ant');
+await adm.waitForFunction(() => !document.querySelector('.pedido-card'));
+check(await adm.inputValue('#f-data') === isoDia(-1) && !(await adm.isDisabled('#f-data-prox')) && await adm.isVisible('#f-data-hoje'), '◀: foi para ontem (sem os pedidos de hoje), ▶ e "Hoje" aparecem');
+await adm.click('#f-data-ant');
+check(await adm.inputValue('#f-data') === isoDia(-2), '◀ de novo: anteontem');
+await adm.locator('.data-nav').screenshot({ path: `${shots}/09-setas-data.png` });
+await adm.click('#f-data-prox');
+check(await adm.inputValue('#f-data') === isoDia(-1), '▶: volta um dia');
+await adm.click('#f-data-hoje');
+await adm.waitForFunction((n) => document.querySelectorAll('.pedido-card').length === n, nCards);
+check(await adm.inputValue('#f-data') === isoDia(0), '"Hoje": volta para hoje, com os pedidos de hoje');
 
 check(!erros.length, `sem erros de JavaScript ${erros.join(' | ')}`);
 console.log(`\nRESULTADO: ${ok} ok, ${falhas} falha(s)`);

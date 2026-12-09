@@ -119,6 +119,7 @@ O cliente abre o link, monta o pedido e, ao finalizar, o WhatsApp abre com o res
 - **08/12/2026: 🧾 Imagens para o cliente de conta.** Botão **🧾 Comprovante para Ronald** no pedido (imagem com o pedido e o total da conta até agora) e **🖼️ Extrato em imagem** na área 🤝 Contas (tabela do mês com dia, pizza/sabores e valor, total a pagar e o Pix). Versão dos arquivos `?v=49`.
 - **08/12/2026 (2):** tirado o extrato em texto (📄 texto e 📋 copiar) da área de Contas, a pedido do Eduardo: fica só o **🖼️ Extrato em imagem**. Versão dos arquivos `?v=50`.
 - **09/12/2026: 🧴 Sachês obrigatórios.** Na tela da pizza, depois da bebida, o cliente escolhe: Sem sachê, Só maionese, Só ketchup ou Maionese e ketchup (para evitar desperdício). Aparece no carrinho (dá para trocar), na mensagem do WhatsApp e no pedido do painel. Versão dos arquivos `?v=51`.
+- **09/12/2026 (2):** em **Pedidos**, setas **◀ ▶** dos lados da data para passar os dias sem abrir o calendário (o ▶ para em hoje) e o botão **Hoje** para voltar. Versão dos arquivos `?v=52`.
 - **Teste de 25/11/2026 (desfeito):** a `?v=23` mostrava a foto da bebida sempre inteira, com sobras brancas. O Eduardo não gostou, e a `?v=24` voltou ao jeito anterior: a foto preenche o quadro todo, como nas pizzas.
 - **O sistema antigo de custos** (`magalhaeseduardo71.github.io/pizzaria/`, Firebase `pizzaria-pedidos-61780`) é **separado** e continua funcionando. Não foi alterado.
 
@@ -441,5 +442,5 @@ Pagamento online, frete por bairro ou distância, cupons, fidelidade, impressão
 - **Frete por bairro:** troque a função `taxa()` em `js/cliente.js`.
 - **Nova regra de preço:** acrescente uma entrada em `REGRAS_PRECO` em `js/utils.js`.
 - **Comanda:** reaproveite `pedidoHTML()` em `js/admin.js`.
-- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=51` → `?v=52` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
+- **Ao mudar qualquer arquivo de `js/` ou `css/`:** aumente o número `?v=52` → `?v=53` em **todos** os lugares, para o celular não misturar versão nova e antiga. São 2 linhas no `index.html`, 2 no `admin.html` e os `import` de `js/cliente.js`, `js/admin.js` e `js/custos.js`. Todos precisam ter o **mesmo** número. Para achar, use: `grep -rn "?v=" index.html admin.html js`.
 - **Versão do SDK do Firebase:** fica fixa (10.12.2) em `js/firebase-config.js` e no import do Auth em `js/admin.js`. Se for atualizar, troque nos dois lugares.

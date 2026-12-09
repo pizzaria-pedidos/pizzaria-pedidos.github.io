@@ -970,3 +970,10 @@ table.res.tr-tab small { color: var(--texto-2); }
 .ic-sache.falta > span b { color: var(--primaria); }
 mark.sache { background: rgba(245, 158, 11, 0.16); color: inherit; font-weight: 700; padding: 0 4px; border-radius: 3px; }
 mark.sache.sache-nao { background: transparent; color: var(--texto-2); padding: 0; }
+
+/* Pedidos: ◀ data ▶ (trocar de dia sem abrir o calendário) */
+.data-nav { display: flex; align-items: center; gap: 6px; flex: 1 1 260px; }
+.data-nav .input { flex: 1 1 auto; min-width: 0; width: auto; }
+.data-nav .btn-icone { flex-shrink: 0; width: 44px; height: 44px; border: 1px solid var(--borda); background: var(--superficie); font-size: 1rem; }
+.data-nav .btn-icone:disabled { opacity: 0.35; }
+.data-nav #f-data-hoje { flex-shrink: 0; }

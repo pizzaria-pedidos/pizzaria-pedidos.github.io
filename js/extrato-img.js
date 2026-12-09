@@ -6,7 +6,7 @@
 //     arrumação, nas funções desenhar*() abaixo. Os dados vêm prontos de admin.js
 //     (comprovante) e custos.js (extrato); aqui é só o desenho.
 // =====================================================================
-import * as U from './utils.js?v=51';
+import * as U from './utils.js?v=52';
 
 export const TEMA = {
   largura: 900,

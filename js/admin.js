@@ -4,15 +4,15 @@
 import {
   app, db, configurado, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, writeBatch, increment, serverTimestamp, Timestamp, deleteField, arrayRemove,
-} from './firebase-config.js?v=51';
+} from './firebase-config.js?v=52';
 // Mesma versão do SDK usada em firebase-config.js
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import * as U from './utils.js?v=51';
-import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=51';
-import * as C from './contas.js?v=51';
-import * as X from './extrato-img.js?v=51';
+import * as U from './utils.js?v=52';
+import { iniciarCustos, pararCustos, sairCustos, abrirCadeado, custosCardapioMudou } from './custos.js?v=52';
+import * as C from './contas.js?v=52';
+import * as X from './extrato-img.js?v=52';
 
 const { esc, fmtBRL } = U;
 const $ = (s, el = document) => el.querySelector(s);
@@ -135,6 +135,7 @@ function iniciarPainel(user) {
   C.ouvirContas(tratarErro);
   ouvirNovos();
   if (!$('#f-data').value) $('#f-data').value = hojeISO();
+  setasData();
   ouvirDia();
   mostrarView((location.hash.slice(1) || 'pedidos').split('/')[0]);
   atualizarAvisoSom();
@@ -327,7 +328,24 @@ function ouvirDia() {
     tratarErro,
   );
 }
-$('#f-data').addEventListener('change', () => { S.pedidosOk = false; ouvirDia(); });
+$('#f-data').addEventListener('change', () => { S.pedidosOk = false; ouvirDia(); setasData(); });
+// ◀ ▶ trocar de dia sem abrir o calendário (o ▶ para no dia de hoje) + "Hoje" para voltar
+function setasData() {
+  const v = $('#f-data').value || hojeISO();
+  $('#f-data-prox').disabled = v >= hojeISO();
+  $('#f-data-hoje').hidden = v === hojeISO();
+}
+function mudarDia(n) {
+  const [a, m, d] = ($('#f-data').value || hojeISO()).split('-').map(Number);
+  const x = new Date(a, m - 1, d + n);
+  const iso = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  if (iso > hojeISO()) return;
+  $('#f-data').value = iso;
+  $('#f-data').dispatchEvent(new Event('change'));
+}
+$('#f-data-ant').addEventListener('click', () => mudarDia(-1));
+$('#f-data-prox').addEventListener('click', () => mudarDia(1));
+$('#f-data-hoje').addEventListener('click', () => { $('#f-data').value = hojeISO(); $('#f-data').dispatchEvent(new Event('change')); });
 $('#f-status').addEventListener('change', () => renderPedidos());
 
 function itensHTML(itens) {
